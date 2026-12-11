@@ -304,7 +304,7 @@ function reportDfoot(qrUrl,capHtml){
   var showQR=out.showQR!==false, showSig=out.showSignature!==false;
   if(!showQR&&!showSig) return '';
   var qr=showQR?('<div class="qr-u"><div class="box">'+(qrUrl?('<div data-qr-url="'+qrUrl+'"></div>'):'')
-    +'</div><div class="cap">'+(capHtml||'diwan-finance.com')+'</div></div>'):'';
+    +'</div><div class="cap">'+(capHtml||'رمز التحقق · Verification')+'</div></div>'):'';
   var sig=showSig?'<div class="sig-one"><div class="line">'+esc(voucherOrg().signatoryTitle)+'</div></div>':'';
   return '<div class="dfoot">'+qr+sig+'</div>';
 }
@@ -357,7 +357,7 @@ function buildRecVoucher(r){
     +cur+note
     +'</div>'
     +'<div class="amount"><div class="big cr">'+fmt(FIN.amountOf(r))+' ₪</div><div class="words">'+amountToWordsEn(FIN.amountOf(r))+'</div></div>'
-    +reportDfoot(verifyUrl,'diwan-finance.com/verify<span class="tok">'+esc(r.verification_token||'')+'</span>')
+    +reportDfoot(verifyUrl,'رمز التحقق · Verification<span class="tok">'+esc(r.verification_token||'')+'</span>')
     +reportFooter({date:fmtDate2(new Date().toISOString()),page:'صفحة 1 / 1'})
     +'</div></div>';
 }
@@ -377,7 +377,7 @@ function buildPayVoucher(p){
     +cur+note+appr
     +'</div>'
     +'<div class="amount"><div class="big dr">'+fmt(FIN.amountOf(p))+' ₪</div><div class="words">'+amountToWordsEn(FIN.amountOf(p))+'</div></div>'
-    +reportDfoot(verifyUrl,'diwan-finance.com/verify<span class="tok">'+esc(p.verification_token||'')+'</span>')
+    +reportDfoot(verifyUrl,'رمز التحقق · Verification<span class="tok">'+esc(p.verification_token||'')+'</span>')
     +reportFooter({date:fmtDate2(new Date().toISOString()),page:'صفحة 1 / 1'})
     +'</div></div>';
 }
