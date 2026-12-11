@@ -245,13 +245,13 @@
     '.rpt-hd-sub{font-size:10px;color:var(--rpt-muted);margin-top:4px;line-height:1.7}' +
     '.rpt-hd-chip{width:56px;height:56px;flex:none;display:grid;place-items:center}.rpt-hd-chip img{width:100%;height:100%;object-fit:contain}' +
     '.rpt-rule{height:2px;background:var(--rpt-ink);border-radius:2px;margin-top:14px}' +
-    '.rpt-title{text-align:center;margin:18px 0 6px}.rpt-title h1,.rpt-title h2{font-size:19px;font-weight:700;display:inline-block;margin:0}' +
-    '.rpt-meta{text-align:center;margin:11px 0 18px;font-size:11.5px;color:var(--rpt-muted);font-weight:500;line-height:1.9}.rpt-meta b{color:var(--rpt-ink2);font-weight:600}' +
+    '.rpt-title{text-align:center;margin:12px 0 3px}.rpt-title h1,.rpt-title h2{font-size:19px;font-weight:700;display:inline-block;margin:0}' +
+    '.rpt-meta{text-align:center;margin:4px 0 8px;font-size:11.5px;color:var(--rpt-muted);font-weight:500;line-height:1.5}.rpt-meta b{color:var(--rpt-ink2);font-weight:600}' +
     /* OUTPUT-002-C — KPIs as a FLAT enterprise stat strip (Swiss), shown once at the
        top. No rounded cards / no big boxes: a single ruled row, cells split by hairlines,
        values right-aligned tabular. */
-    '.rpt-cards{display:flex;gap:0;margin:14px 0 6px;border-top:1.5px solid var(--rpt-ink);border-bottom:1px solid var(--rpt-line2)}' +
-    '.rpt-card{flex:1;padding:8px 12px;text-align:right;border-inline-start:1px solid var(--rpt-line)}' +
+    '.rpt-cards{display:flex;gap:0;margin:8px 0 4px;border-top:1.5px solid var(--rpt-ink);border-bottom:1px solid var(--rpt-line2)}' +
+    '.rpt-card{flex:1;padding:6px 12px;text-align:right;border-inline-start:1px solid var(--rpt-line)}' +
     '.rpt-card:first-child{border-inline-start:0}' +
     '.rpt-card-k{font-size:9px;letter-spacing:.03em;color:var(--rpt-muted);font-weight:600}' +
     '.rpt-card-v{font-size:14px;font-weight:700;margin-top:3px;font-family:var(--rpt-fe);font-variant-numeric:tabular-nums;color:var(--rpt-ink)}' +
@@ -259,11 +259,11 @@
     '.rpt-band{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--rpt-line2);border-inline-start:3px solid var(--rpt-accent);border-radius:8px;padding:10px 14px;margin:4px 0 14px;font-size:12px;font-weight:600;color:var(--rpt-ink2)}' +
     '.rpt-tablewrap{overflow-x:auto}' +
     '.rpt-table{width:100%;border-collapse:collapse;font-size:11px;margin-top:6px}' +
-    '.rpt-table thead th{background:var(--rpt-hd);color:var(--rpt-ink2);padding:9px 10px;font-weight:600;font-size:10.5px;white-space:nowrap;border-bottom:1px solid var(--rpt-line2)}' +
-    '.rpt-table tbody td{padding:9px 10px;border-bottom:1px solid var(--rpt-line);vertical-align:middle}' +
+    '.rpt-table thead th{background:var(--rpt-hd);color:var(--rpt-ink2);padding:6px 10px;font-weight:600;font-size:10.5px;white-space:nowrap;border-bottom:1px solid var(--rpt-line2)}' +
+    '.rpt-table tbody td{padding:6px 10px;border-bottom:1px solid var(--rpt-line);vertical-align:middle}' +
     '.rpt-a-start{text-align:right}.rpt-a-center{text-align:center}.rpt-a-end{text-align:left}' +
     '.rpt-tag{font-family:var(--rpt-fa);font-size:10px;font-weight:600;margin-inline-start:5px}.rpt-tag.rpt-dr{color:var(--rpt-neg)}.rpt-tag.rpt-cr{color:var(--rpt-pos)}' +
-    '.rpt-table tr.rpt-total td{border-top:2px solid var(--rpt-accent);font-weight:800;font-size:12px;padding:11px 10px}' +
+    '.rpt-table tr.rpt-total td{border-top:2px solid var(--rpt-accent);font-weight:800;font-size:12px;padding:8px 10px}' +
     '.rpt-status{font-weight:500;color:var(--rpt-ink2)}' +
     '.rpt-notes{font-size:10px;color:var(--rpt-muted);margin:6px 0}' +
     '.rpt-footer{border-top:1px solid var(--rpt-line);margin-top:24px;padding-top:8px;display:flex;justify-content:space-between;font-size:9px;color:var(--rpt-faint)}' +
