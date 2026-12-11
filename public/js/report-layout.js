@@ -250,10 +250,10 @@
     /* OUTPUT-002-C — KPIs as a FLAT enterprise stat strip (Swiss), shown once at the
        top. No rounded cards / no big boxes: a single ruled row, cells split by hairlines,
        values right-aligned tabular. */
-    '.rpt-cards{display:flex;gap:0;margin:8px 0 4px;border-top:1.5px solid var(--rpt-ink);border-bottom:1px solid var(--rpt-line2)}' +
-    '.rpt-card{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;text-align:right;border-inline-start:1px solid var(--rpt-line)}' +
+    '.rpt-cards{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:0;margin:8px 0 4px;border-top:1.5px solid var(--rpt-ink);border-bottom:1px solid var(--rpt-line2)}' +
+    '.rpt-card{flex:1 0 auto;min-width:max-content;white-space:nowrap;display:flex;align-items:center;justify-content:space-between;gap:5px;padding:5px 7px;text-align:right;border-inline-start:1px solid var(--rpt-line)}' +
     '.rpt-card:first-child{border-inline-start:0}' +
-    '.rpt-card-k{font-size:9px;letter-spacing:.03em;color:var(--rpt-muted);font-weight:600}' +
+    '.rpt-card-k{white-space:nowrap;flex-shrink:0;font-size:9px;letter-spacing:.03em;color:var(--rpt-muted);font-weight:600}' +
     '.rpt-card-v{font-size:14px;font-weight:700;margin-top:0;white-space:nowrap;flex-shrink:0;font-family:var(--rpt-fe);font-variant-numeric:tabular-nums;color:var(--rpt-ink)}' +
     '.rpt-card-v.rpt-pos{color:var(--rpt-pos)}.rpt-card-v.rpt-neg{color:var(--rpt-neg)}' +
     '.rpt-band{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--rpt-line2);border-inline-start:3px solid var(--rpt-accent);border-radius:8px;padding:10px 14px;margin:4px 0 14px;font-size:12px;font-weight:600;color:var(--rpt-ink2)}' +
