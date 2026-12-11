@@ -86,9 +86,9 @@
     var printLogo = org.logo
       ? '<div class="rpt-hd-chip"><img src="' + esc(org.logo) + '" alt=""></div>' : '';
     return '<div class="rpt-mast-brand"><header class="rpt-header">' +
-      '<div class="rpt-hd-org"><div class="rpt-hd-txt"><div class="rpt-hd-name">' + esc(pick(org.name, 'ar')) + (pick(org.name, 'en') !== pick(org.name, 'ar') ? ' · ' + esc(pick(org.name, 'en')) : '') + '</div>' +
-      '' + '</div>' +
-      printLogo + '</div>' +
+      '<div class="rpt-hd-org"><div class="rpt-hd-name">' + esc(pick(org.name, 'ar')) + '</div>' +
+      '<div class="rpt-hd-center">' + printLogo + '</div>' +
+      '<div class="rpt-hd-name rpt-hd-en" dir="ltr">' + esc(pick(org.name, 'en')) + '</div></div>' +
       '</header><div class="rpt-rule"></div></div>' +
       '<div class="rpt-title"><h1>' + esc(pick(meta.title, 'ar')) + (pick(meta.title, 'en') !== pick(meta.title, 'ar') ? ' · ' + esc(pick(meta.title, 'en')) : '') + '</h1></div>' +
       metaLine(meta, lang);
@@ -240,11 +240,11 @@
     '.rpt-mut{color:var(--rpt-faint)}' +
     '.rpt-header{display:flex;justify-content:space-between;align-items:flex-start}' +
     '.rpt-hd-date{font-size:11px;color:var(--rpt-muted);font-weight:600;padding-top:8px}' +
-    '.rpt-hd-org{display:flex;gap:14px;align-items:center}.rpt-hd-txt{text-align:right}' +
+    '.rpt-hd-org{width:100%;display:grid;grid-template-columns:1fr 56px 1fr;gap:10px;align-items:center}.rpt-hd-center{display:flex;justify-content:center}.rpt-hd-en{text-align:left}.rpt-hd-txt{text-align:right}' +
     '.rpt-hd-name{font-size:18px;font-weight:700;line-height:1.2;letter-spacing:-.2px}' +
     '.rpt-hd-sub{font-size:10px;color:var(--rpt-muted);margin-top:4px;line-height:1.7}' +
     '.rpt-hd-chip{width:56px;height:56px;flex:none;display:grid;place-items:center}.rpt-hd-chip img{width:100%;height:100%;object-fit:contain}' +
-    '.rpt-rule{height:2px;background:var(--rpt-ink);border-radius:2px;margin-top:14px}' +
+    '.rpt-rule{height:2px;background:var(--rpt-ink);border-radius:2px;margin-top:7px}' +
     '.rpt-title{text-align:center;margin:12px 0 3px}.rpt-title h1,.rpt-title h2{font-size:19px;font-weight:700;display:inline-block;margin:0}' +
     '.rpt-meta{text-align:center;margin:4px 0 8px;font-size:11.5px;color:var(--rpt-muted);font-weight:500;line-height:1.5}.rpt-meta b{color:var(--rpt-ink2);font-weight:600}' +
     /* OUTPUT-002-C — KPIs as a FLAT enterprise stat strip (Swiss), shown once at the
