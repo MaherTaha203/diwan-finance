@@ -266,10 +266,10 @@ const BRAND_LOGO=(window.BrandAssets&&window.BrandAssets.getPrintLogo())||'/bran
    the same logo contract; nothing new (phone/email/address) is added to the document. */
 function voucherOrg(){
   var pk=function(v,f){ return (v&&typeof v==='object')?(v.ar!=null&&v.ar!==''?v.ar:(v.en!=null&&v.en!==''?v.en:f)):(v!=null&&v!==''?v:f); };
-  var o=(window.OutputProfile&&window.OutputProfile.org&&window.OutputProfile.org())||null;
+  var o=(window.OutputProfile&&window.OutputProfile.officialIdentity&&window.OutputProfile.officialIdentity())||null;
   if(!o) return { name:BRAND_NAME, subtitle:BRAND_SUBTITLE, site:BRAND_SITE, logo:BRAND_LOGO, signatoryTitle:'توقيع الديوان' };
   return {
-    name: pk(o.name, BRAND_NAME),
+    name: pk(o.name, BRAND_NAME)+' · '+(o.name.en||'Diwan Al Taha'),
     subtitle: pk(o.subtitle, BRAND_SUBTITLE),
     site: (o.site!=null?o.site:BRAND_SITE),
     logo: (o.logo||''),                              /* '' when Show Logo OFF; custom or brand default otherwise */
@@ -288,7 +288,7 @@ function reportHeader(title,opts){
   var meta=parts.length?('<div class="period">'+parts.join(' · ')+'</div>'):'';
   return '<div class="dh">'
     +'<div class="org"><div class="txt"><h1>'+esc(org.name)+'</h1>'
-    +'<div class="osub">'+esc(org.subtitle)+(org.site?(' · '+esc(org.site)):'')+'</div></div>'
+    +'</div>'
     +(org.logo?('<div class="chip"><img src="'+esc(org.logo)+'" alt="'+esc(org.name)+'"></div>'):'')
     +'</div></div>'
     +'<div class="rule"></div>'
@@ -345,7 +345,7 @@ function buildRecVoucher(r){
   const cur=(r.currency&&r.currency!=='ILS')?('<div class="row"><div class="lbl">العملة الأصلية</div><div class="val">'+fmtD(r.amount)+' '+esc(r.currency)+' × ₪'+Number(r.exchange_rate||1).toFixed(2)+'</div></div>'):'';
   const note=r.notes?('<div class="row"><div class="lbl">البيان</div><div class="val">'+esc(r.notes)+'</div></div>'):'';
   return '<div class="page portrait"><div class="wm"><span>أصل</span></div><div class="voucher">'
-    +reportHeader('سند قبض',{no:esc(r.no),sub:'معتمد إلكترونياً · Verified'+(Number(r.version||1)>1?(' · نسخة رقم '+Number(r.version)+' · تم التعديل'):'')})
+    +reportHeader('سند قبض · Receipt Voucher',{no:esc(r.no),sub:'معتمد إلكترونياً · Verified'+(Number(r.version||1)>1?(' · نسخة رقم '+Number(r.version)+' · تم التعديل'):'')})
     +'<div class="rows">'
     +'<div class="row"><div class="lbl">التاريخ</div><div class="val">'+fmtDate2(r.receipt_date)+'</div></div>'
     +'<div class="row"><div class="lbl">الصندوق</div><div class="val">'+fundLabelAr(r.fund_type)+'</div></div>'
@@ -367,7 +367,7 @@ function buildPayVoucher(p){
   const note=p.notes?('<div class="row"><div class="lbl">البيان</div><div class="val">'+esc(p.notes)+'</div></div>'):'';
   const appr=p.approved_by?('<div class="row"><div class="lbl">معتمد من</div><div class="val">'+esc(p.approved_by)+'</div></div>'):'';
   return '<div class="page portrait"><div class="wm"><span>أصل</span></div><div class="voucher">'
-    +reportHeader('سند صرف',{no:esc(p.no),sub:'معتمد إلكترونياً · Verified'+(Number(p.version||1)>1?(' · نسخة رقم '+Number(p.version)+' · تم التعديل'):'')})
+    +reportHeader('سند صرف · Payment Voucher',{no:esc(p.no),sub:'معتمد إلكترونياً · Verified'+(Number(p.version||1)>1?(' · نسخة رقم '+Number(p.version)+' · تم التعديل'):'')})
     +'<div class="rows">'
     +'<div class="row"><div class="lbl">التاريخ</div><div class="val">'+fmtDate2(p.payment_date)+'</div></div>'
     +'<div class="row"><div class="lbl">الصندوق</div><div class="val">'+fundLabelAr(p.fund_type)+'</div></div>'
