@@ -109,7 +109,7 @@
   function officialIdentity() {
     return {
       name: clone(DEFAULTS.organization.name),
-      logo: defaultLogo(),
+      logo: get().output.showLogo === false ? '' : defaultLogo(),
       subtitle: '',
       site: '',
       signatoryTitle: clone(DEFAULTS.organization.signatoryTitle)
