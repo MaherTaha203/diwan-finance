@@ -104,9 +104,20 @@
       signatoryName: o.signatoryName, signatoryTitle: o.signatoryTitle
     };
   }
+  /* PRINT-002-02: official document identity is independent of device-local
+     overrides. Preserve the existing system print asset byte-for-byte. */
+  function officialIdentity() {
+    return {
+      name: clone(DEFAULTS.organization.name),
+      logo: defaultLogo(),
+      subtitle: '',
+      site: '',
+      signatoryTitle: clone(DEFAULTS.organization.signatoryTitle)
+    };
+  }
   function output() { return get().output; }
 
   root.OutputProfile = { get: get, set: set, reset: reset, org: org, output: output,
-    defaultLogo: defaultLogo, logoResolved: logoResolved, logoIsCustom: logoIsCustom, DEFAULTS: DEFAULTS };
+    officialIdentity: officialIdentity, defaultLogo: defaultLogo, logoResolved: logoResolved, logoIsCustom: logoIsCustom, DEFAULTS: DEFAULTS };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.OutputProfile;
 })(typeof window !== 'undefined' ? window : this);
