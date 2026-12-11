@@ -246,7 +246,7 @@ function donationStmtLabel(r, settled, en){
     : donationDestLabelAr(r);
   const base = (en?'Donation — ':'تبرع — ') + dest;
   const s = Number(settled)||0;
-  return s>0 ? base + (en?' · Debt Settlement ':' · تسوية ذمة ') + fmt(s) + ' ₪' : base;
+  return s>0 ? base + (en?' · Debt Settlement ':' · تسوية ذمة ') + fmt(s) + '₪' : base;
 }
 
 /* ═══ A0.5 — Identity v3 branding · single source of truth for every report/print surface ═══ */
@@ -356,7 +356,7 @@ function buildRecVoucher(r){
     +'<div class="row"><div class="lbl">طريقة الدفع</div><div class="val">'+esc(meth)+'</div></div>'
     +cur+note
     +'</div>'
-    +'<div class="amount"><div class="big cr">'+fmt(FIN.amountOf(r))+' ₪</div><div class="words">'+amountToWordsEn(FIN.amountOf(r))+'</div></div>'
+    +'<div class="amount"><div class="big cr">'+fmt(FIN.amountOf(r))+'₪</div><div class="words">'+amountToWordsEn(FIN.amountOf(r))+'</div></div>'
     +reportDfoot(verifyUrl,'رمز التحقق · Verification<span class="tok">'+esc(r.verification_token||'')+'</span>')
     +reportFooter({date:fmtDate2(new Date().toISOString()),page:'صفحة 1 / 1'})
     +'</div></div>';
@@ -376,7 +376,7 @@ function buildPayVoucher(p){
     +'<div class="row"><div class="lbl">طريقة الدفع</div><div class="val">'+esc(L.method(p.payment_method))+'</div></div>'
     +cur+note+appr
     +'</div>'
-    +'<div class="amount"><div class="big dr">'+fmt(FIN.amountOf(p))+' ₪</div><div class="words">'+amountToWordsEn(FIN.amountOf(p))+'</div></div>'
+    +'<div class="amount"><div class="big dr">'+fmt(FIN.amountOf(p))+'₪</div><div class="words">'+amountToWordsEn(FIN.amountOf(p))+'</div></div>'
     +reportDfoot(verifyUrl,'رمز التحقق · Verification<span class="tok">'+esc(p.verification_token||'')+'</span>')
     +reportFooter({date:fmtDate2(new Date().toISOString()),page:'صفحة 1 / 1'})
     +'</div></div>';
