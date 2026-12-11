@@ -308,6 +308,7 @@ function reportDfoot(qrUrl,capHtml){
   return '<div class="dfoot">'+qr+sig+'</div>';
 }
 /* Amount in words — English (vouchers). Whole shekels. */
+function voucherMoney(n){return '<span style="display:inline-flex;direction:rtl;unicode-bidi:isolate;align-items:baseline;gap:.28em;white-space:nowrap"><bdi dir="ltr">'+esc(fmt(n))+'</bdi><span>₪</span></span>';}
 function amountToWordsEn(n){
   n=Math.round(Number(n||0));
   if(n===0) return 'Zero Shekels Only';
@@ -355,7 +356,7 @@ function buildRecVoucher(r){
     +'<div class="row"><div class="lbl">طريقة الدفع</div><div class="val">'+esc(meth)+'</div></div>'
     +cur+note
     +'</div>'
-    +'<div class="amount"><div class="big cr">'+fmt(FIN.amountOf(r))+'\u00a0₪</div><div class="words">'+amountToWordsEn(FIN.amountOf(r))+'</div></div>'
+    +'<div class="amount"><div class="big cr">'+voucherMoney(FIN.amountOf(r))+'</div><div class="words">'+amountToWordsEn(FIN.amountOf(r))+'</div></div>'
     +reportDfoot(verifyUrl,'رمز التحقق · Verification<span class="tok">'+esc(r.verification_token||'')+'</span>')
     +reportFooter({date:fmtDate2(new Date().toISOString()),page:'صفحة 1 / 1'})
     +'</div></div>';
@@ -375,7 +376,7 @@ function buildPayVoucher(p){
     +'<div class="row"><div class="lbl">طريقة الدفع</div><div class="val">'+esc(L.method(p.payment_method))+'</div></div>'
     +cur+note+appr
     +'</div>'
-    +'<div class="amount"><div class="big dr">'+fmt(FIN.amountOf(p))+'\u00a0₪</div><div class="words">'+amountToWordsEn(FIN.amountOf(p))+'</div></div>'
+    +'<div class="amount"><div class="big dr">'+voucherMoney(FIN.amountOf(p))+'</div><div class="words">'+amountToWordsEn(FIN.amountOf(p))+'</div></div>'
     +reportDfoot(verifyUrl,'رمز التحقق · Verification<span class="tok">'+esc(p.verification_token||'')+'</span>')
     +reportFooter({date:fmtDate2(new Date().toISOString()),page:'صفحة 1 / 1'})
     +'</div></div>';
