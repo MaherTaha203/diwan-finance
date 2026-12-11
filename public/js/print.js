@@ -246,7 +246,7 @@ function donationStmtLabel(r, settled, en){
     : donationDestLabelAr(r);
   const base = (en?'Donation — ':'تبرع — ') + dest;
   const s = Number(settled)||0;
-  return s>0 ? base + (en?' · Debt Settlement ':' · تسوية ذمة ') + fmt(s) + '₪' : base;
+  return s>0 ? base + (en?' · Debt Settlement ':' · تسوية ذمة ') + fmt(s) + '\u00a0₪' : base;
 }
 
 /* ═══ A0.5 — Identity v3 branding · single source of truth for every report/print surface ═══ */
@@ -287,10 +287,9 @@ function reportHeader(title,opts){
   if(opts.sub) parts.push(opts.sub);
   var meta=parts.length?('<div class="period">'+parts.join(' · ')+'</div>'):'';
   return '<div class="dh">'
-    +'<div class="org"><div class="txt"><h1>'+esc(org.name)+'</h1>'
-    +'</div>'
-    +(org.logo?('<div class="chip"><img src="'+esc(org.logo)+'" alt="'+esc(org.name)+'"></div>'):'')
-    +'</div></div>'
+    +'<div class="org" style="display:grid;grid-template-columns:1fr 56px 1fr;align-items:center;width:100%;gap:10px"><div class="txt"><h1>'+esc(org.name.split(' · ')[0])+'</h1></div>'
+    +'<div style="display:flex;justify-content:center">'+(org.logo?('<div class="chip"><img src="'+esc(org.logo)+'" alt="'+esc(org.name)+'"></div>'):'')+'</div>'
+    +'<div class="txt" dir="ltr" style="text-align:left"><h1>'+esc(org.name.split(' · ')[1]||'Diwan Al Taha')+'</h1></div></div></div>'
     +'<div class="rule"></div>'
     +'<div class="title"><h2>'+esc(title)+'</h2></div>'
     +meta;
@@ -356,7 +355,7 @@ function buildRecVoucher(r){
     +'<div class="row"><div class="lbl">طريقة الدفع</div><div class="val">'+esc(meth)+'</div></div>'
     +cur+note
     +'</div>'
-    +'<div class="amount"><div class="big cr">'+fmt(FIN.amountOf(r))+'₪</div><div class="words">'+amountToWordsEn(FIN.amountOf(r))+'</div></div>'
+    +'<div class="amount"><div class="big cr">'+fmt(FIN.amountOf(r))+'\u00a0₪</div><div class="words">'+amountToWordsEn(FIN.amountOf(r))+'</div></div>'
     +reportDfoot(verifyUrl,'رمز التحقق · Verification<span class="tok">'+esc(r.verification_token||'')+'</span>')
     +reportFooter({date:fmtDate2(new Date().toISOString()),page:'صفحة 1 / 1'})
     +'</div></div>';
@@ -376,7 +375,7 @@ function buildPayVoucher(p){
     +'<div class="row"><div class="lbl">طريقة الدفع</div><div class="val">'+esc(L.method(p.payment_method))+'</div></div>'
     +cur+note+appr
     +'</div>'
-    +'<div class="amount"><div class="big dr">'+fmt(FIN.amountOf(p))+'₪</div><div class="words">'+amountToWordsEn(FIN.amountOf(p))+'</div></div>'
+    +'<div class="amount"><div class="big dr">'+fmt(FIN.amountOf(p))+'\u00a0₪</div><div class="words">'+amountToWordsEn(FIN.amountOf(p))+'</div></div>'
     +reportDfoot(verifyUrl,'رمز التحقق · Verification<span class="tok">'+esc(p.verification_token||'')+'</span>')
     +reportFooter({date:fmtDate2(new Date().toISOString()),page:'صفحة 1 / 1'})
     +'</div></div>';
