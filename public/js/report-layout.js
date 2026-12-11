@@ -25,8 +25,8 @@
   function pick(v, lang) { return (v && typeof v === 'object' && ('ar' in v || 'en' in v)) ? (lang === 'en' ? (v.en != null ? v.en : v.ar) : (v.ar != null ? v.ar : v.en)) : v; }
   /* OUTPUT-002-C F-2 — currency reads "number then ₪" (Arabic-conventional order),
      e.g. "200 ₪" not "₪ 200". The numeral group stays isolated LTR via .rpt-num. */
-  function money(n) { var x = Number(n || 0); return x.toLocaleString('en-US', {maximumFractionDigits:2}) + ' ₪'; }
-  function moneyAbs(n) { return Math.abs(Number(n || 0)).toLocaleString('en-US', {maximumFractionDigits:2}) + ' ₪'; }
+  function money(n) { var x = Number(n || 0); return x.toLocaleString('en-US', {maximumFractionDigits:2}) + '₪'; }
+  function moneyAbs(n) { return Math.abs(Number(n || 0)).toLocaleString('en-US', {maximumFractionDigits:2}) + '₪'; }
   function fmtDate(d) { if (!d) return '—'; try { var dt = new Date(d); if (isNaN(dt)) return String(d); var p = function (x) { return String(x).padStart(2, '0'); }; return p(dt.getDate()) + '/' + p(dt.getMonth() + 1) + '/' + dt.getFullYear(); } catch (e) { return String(d); } }
 
   /* one balance cell: signed → abs + Dr/Cr tag (matches the current statement) */
