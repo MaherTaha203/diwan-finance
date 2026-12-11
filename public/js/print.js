@@ -310,8 +310,9 @@ function reportDfoot(qrUrl,capHtml){
 /* Amount in words — English (vouchers). Whole shekels. */
 function voucherMoney(n){if(window.DocumentMoney)return window.DocumentMoney.html(n);return '<span style="display:inline-flex;direction:rtl;unicode-bidi:isolate;align-items:baseline;gap:.28em;white-space:nowrap"><bdi dir="ltr">'+esc(fmt(n))+'</bdi><span>₪</span></span>';}
 function amountToWordsEn(n){
-  n=Math.round(Number(n||0));
-  if(n===0) return 'Zero Shekels Only';
+  var cents=Math.round(Number(n||0)*100), fraction=Math.abs(cents%100);
+  n=Math.trunc(cents/100);
+  if(cents===0) return 'Zero Shekels Only';
   var ones=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
   var tens=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
   function trio(x){var s='';if(x>=100){s+=ones[Math.floor(x/100)]+' Hundred';x%=100;if(x)s+=' ';}
@@ -320,7 +321,7 @@ function amountToWordsEn(n){
   if(n>=1000000){out+=trio(Math.floor(n/1000000))+' Million';n%=1000000;if(n)out+=' ';}
   if(n>=1000){out+=trio(Math.floor(n/1000))+' Thousand';n%=1000;if(n)out+=' ';}
   if(n>0){out+=trio(n);}
-  return out+' Shekels Only';
+  return (out||'Zero')+' Shekels'+(fraction?' and '+trio(fraction)+' Agorot':'')+' Only';
 }
 /* Shared report/print footer strip — identical brand line everywhere. opts:{printedLabel,date,page} */
 function reportFooter(opts){
