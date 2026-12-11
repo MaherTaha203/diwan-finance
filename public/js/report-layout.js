@@ -86,11 +86,11 @@
     var printLogo = org.logo
       ? '<div class="rpt-hd-chip"><img src="' + esc(org.logo) + '" alt=""></div>' : '';
     return '<div class="rpt-mast-brand"><header class="rpt-header">' +
-      '<div class="rpt-hd-org"><div class="rpt-hd-txt"><div class="rpt-hd-name">' + esc(pick(org.name, 'ar')) + ' · ' + esc(pick(org.name, 'en')) + '</div>' +
+      '<div class="rpt-hd-org"><div class="rpt-hd-txt"><div class="rpt-hd-name">' + esc(pick(org.name, 'ar')) + (pick(org.name, 'en') !== pick(org.name, 'ar') ? ' · ' + esc(pick(org.name, 'en')) : '') + '</div>' +
       '' + '</div>' +
       printLogo + '</div>' +
       '</header><div class="rpt-rule"></div></div>' +
-      '<div class="rpt-title"><h1>' + esc(pick(meta.title, lang)) + '</h1></div>' +
+      '<div class="rpt-title"><h1>' + esc(pick(meta.title, 'ar')) + (pick(meta.title, 'en') !== pick(meta.title, 'ar') ? ' · ' + esc(pick(meta.title, 'en')) : '') + '</h1></div>' +
       metaLine(meta, lang);
   }
 
