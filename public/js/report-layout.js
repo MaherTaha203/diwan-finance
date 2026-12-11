@@ -26,6 +26,7 @@
   /* OUTPUT-002-C F-2 — currency reads "number then ₪" (Arabic-conventional order),
      e.g. "200 ₪" not "₪ 200". The numeral group stays isolated LTR via .rpt-num. */
   function money(n) { var x = Number(n || 0); return x.toLocaleString('en-US', {maximumFractionDigits:2}) + '\u00a0₪'; }
+  function moneyMarkup(n, absolute) { var value = (absolute ? moneyAbs(n) : money(n)).replace(/\s*₪$/, ''); return '<span class="rpt-money" dir="rtl"><bdi dir="ltr">' + esc(value) + '</bdi><span class="rpt-currency">₪</span></span>'; }
   function moneyAbs(n) { return Math.abs(Number(n || 0)).toLocaleString('en-US', {maximumFractionDigits:2}) + '\u00a0₪'; }
   function fmtDate(d) { if (!d) return '—'; try { var dt = new Date(d); if (isNaN(dt)) return String(d); var p = function (x) { return String(x).padStart(2, '0'); }; return p(dt.getDate()) + '/' + p(dt.getMonth() + 1) + '/' + dt.getFullYear(); } catch (e) { return String(d); } }
 
@@ -34,14 +35,14 @@
     var n = Number(v || 0);
     var tag = n > 0 ? '<span class="rpt-tag rpt-dr">' + (lang === 'en' ? 'Dr' : 'مدين') + '</span>'
       : n < 0 ? '<span class="rpt-tag rpt-cr">' + (lang === 'en' ? 'Cr' : 'دائن') + '</span>' : '';
-    return '<span class="rpt-num">' + moneyAbs(n) + '</span>' + tag;
+    return moneyMarkup(n, true) + tag;
   }
 
   /* render one cell value by its column format */
   function cell(value, format, lang) {
     if (value == null || value === '') return '<span class="rpt-mut">—</span>';
     switch (format) {
-      case 'money': return '<span class="rpt-num">' + money(value) + '</span>';
+      case 'money': return moneyMarkup(value);
       case 'balance': return balanceCell(value, lang);
       case 'date': return '<span class="rpt-num">' + fmtDate(value) + '</span>';
       case 'int': case 'num': return '<span class="rpt-num">' + esc(value) + '</span>';
@@ -123,13 +124,13 @@
       var tone = s.tone === 'pos' ? ' rpt-pos' : s.tone === 'neg' ? ' rpt-neg' : '';
       /* money must be LTR-isolated (.rpt-num) so the "number ₪" order survives bidi
          in the RTL card; balanceCell already isolates, plain text stays as-is. */
-      var val = s.format === 'balance' ? balanceCell(s.value, lang) : s.format === 'money' ? ('<span class="rpt-num">' + money(s.value) + '</span>') : esc(pick(s.value, lang));
+      var val = s.format === 'balance' ? balanceCell(s.value, lang) : s.format === 'money' ? moneyMarkup(s.value) : esc(pick(s.value, lang));
       return '<div class="rpt-card"><div class="rpt-card-k">' + esc(pick(s.key, lang)) + '</div><div class="rpt-card-v' + tone + '">' + val + '</div></div>';
     }).join('') + '</div>';
   }
 
   function band(sec, lang) {
-    var val = sec.format === 'balance' ? balanceCell(sec.value, lang) : ('<span class="rpt-num">' + money(sec.value) + '</span>');
+    var val = sec.format === 'balance' ? balanceCell(sec.value, lang) : moneyMarkup(sec.value);
     return '<div class="rpt-band"><span>' + esc(pick(sec.key, lang)) + '</span><span>' + val + '</span></div>';
   }
 
@@ -237,6 +238,7 @@
     '.rpt-doc{font-family:var(--rpt-fa);color:var(--rpt-ink);direction:rtl;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
     '.rpt-doc *{box-sizing:border-box}' +
     '.rpt-num{font-family:var(--rpt-fe);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}' +
+    '.rpt-money{display:inline-flex;direction:rtl;unicode-bidi:isolate;align-items:baseline;gap:.28em;white-space:nowrap;font-family:var(--rpt-fe);font-variant-numeric:tabular-nums}.rpt-money bdi{direction:ltr;unicode-bidi:isolate}.rpt-currency{flex:none}' +
     '.rpt-mut{color:var(--rpt-faint)}' +
     '.rpt-header{display:flex;justify-content:space-between;align-items:flex-start}' +
     '.rpt-hd-date{font-size:11px;color:var(--rpt-muted);font-weight:600;padding-top:8px}' +
@@ -251,7 +253,7 @@
        top. No rounded cards / no big boxes: a single ruled row, cells split by hairlines,
        values right-aligned tabular. */
     '.rpt-cards{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:0;margin:8px 0 4px;border-top:1.5px solid var(--rpt-ink);border-bottom:1px solid var(--rpt-line2)}' +
-    '.rpt-card{flex:1 0 auto;min-width:max-content;white-space:nowrap;display:flex;align-items:center;justify-content:space-between;gap:5px;padding:5px 7px;text-align:right;border-inline-start:1px solid var(--rpt-line)}' +
+    '.rpt-card{flex:1 0 auto;min-width:max-content;white-space:nowrap;display:flex;align-items:center;justify-content:flex-start;direction:rtl;gap:6px;padding:5px 7px;text-align:right;border-inline-start:1px solid var(--rpt-line)}' +
     '.rpt-card:first-child{border-inline-start:0}' +
     '.rpt-card-k{white-space:nowrap;flex-shrink:0;font-size:9px;letter-spacing:.03em;color:var(--rpt-muted);font-weight:600}' +
     '.rpt-card-v{font-size:14px;font-weight:700;margin-top:0;white-space:nowrap;flex-shrink:0;font-family:var(--rpt-fe);font-variant-numeric:tabular-nums;color:var(--rpt-ink)}' +
