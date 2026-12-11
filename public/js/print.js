@@ -246,7 +246,7 @@ function donationStmtLabel(r, settled, en){
     : donationDestLabelAr(r);
   const base = (en?'Donation — ':'تبرع — ') + dest;
   const s = Number(settled)||0;
-  return s>0 ? base + (en?' · Debt Settlement ':' · تسوية ذمة ') + fmt(s) + '\u00a0₪' : base;
+  return s>0 ? base + (en?' · Debt Settlement ':' · تسوية ذمة ') + (window.DocumentMoney ? window.DocumentMoney.plain(s) : fmt(s) + '\u00a0₪') : base;
 }
 
 /* ═══ A0.5 — Identity v3 branding · single source of truth for every report/print surface ═══ */
@@ -308,7 +308,7 @@ function reportDfoot(qrUrl,capHtml){
   return '<div class="dfoot">'+qr+sig+'</div>';
 }
 /* Amount in words — English (vouchers). Whole shekels. */
-function voucherMoney(n){return '<span style="display:inline-flex;direction:rtl;unicode-bidi:isolate;align-items:baseline;gap:.28em;white-space:nowrap"><bdi dir="ltr">'+esc(fmt(n))+'</bdi><span>₪</span></span>';}
+function voucherMoney(n){if(window.DocumentMoney)return window.DocumentMoney.html(n);return '<span style="display:inline-flex;direction:rtl;unicode-bidi:isolate;align-items:baseline;gap:.28em;white-space:nowrap"><bdi dir="ltr">'+esc(fmt(n))+'</bdi><span>₪</span></span>';}
 function amountToWordsEn(n){
   n=Math.round(Number(n||0));
   if(n===0) return 'Zero Shekels Only';
