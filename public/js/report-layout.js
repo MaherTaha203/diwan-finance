@@ -73,7 +73,7 @@
      once in the footer. On continuation pages nothing of this repeats; only the
      table's own column headers repeat (table-header-group), which is not duplication. */
   function header(meta, lang, target) {
-    var org = orgOf(meta);
+    var org = (root.OutputProfile && root.OutputProfile.officialIdentity) ? root.OutputProfile.officialIdentity() : orgOf(meta);
     /* OUTPUT-002-C UX Slice 1 — the whole document-brand masthead (logo + org name +
        system name + website) is DOCUMENT identity and belongs to Print/PDF only. On
        SCREEN it is never rendered: the org name and the website are part of the
@@ -86,8 +86,8 @@
     var printLogo = org.logo
       ? '<div class="rpt-hd-chip"><img src="' + esc(org.logo) + '" alt=""></div>' : '';
     return '<div class="rpt-mast-brand"><header class="rpt-header">' +
-      '<div class="rpt-hd-org"><div class="rpt-hd-txt"><div class="rpt-hd-name">' + esc(pick(org.name, lang)) + '</div>' +
-      (org.subtitle ? '<div class="rpt-hd-sub">' + esc(pick(org.subtitle, lang)) + (org.site ? ' · ' + esc(org.site) : '') + '</div>' : '') + '</div>' +
+      '<div class="rpt-hd-org"><div class="rpt-hd-txt"><div class="rpt-hd-name">' + esc(pick(org.name, 'ar')) + ' · ' + esc(pick(org.name, 'en')) + '</div>' +
+      '' + '</div>' +
       printLogo + '</div>' +
       '</header><div class="rpt-rule"></div></div>' +
       '<div class="rpt-title"><h1>' + esc(pick(meta.title, lang)) + '</h1></div>' +
