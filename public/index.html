@@ -546,6 +546,7 @@ body:not(.is-admin) .export-dropdown-menu .admin-only{display:none}
   <div class="pg" id="pg-diwan-stmt">
     <div class="ph"><div><h1 class="ph-t" data-i18n="stmt.title_diwan">كشف حساب صندوق الديوان</h1></div></div>
     <div class="ftb"><div class="ftb-grp"><div class="ftb-ci"><label data-i18n="common.from_date">من تاريخ</label><input type="date" id="diwan-stmt-from" aria-label="من تاريخ"></div><div class="ftb-ci"><label data-i18n="common.to_date">إلى تاريخ</label><input type="date" id="diwan-stmt-to" aria-label="إلى تاريخ"></div></div><div class="ftb-grp"><div class="ftb-ci"><label data-i18n="stmt.movement_type">نوع الحركة</label><select id="diwan-stmt-type" aria-label="نوع الكشف"><option value="" data-i18n="stmt.type_all">الكل</option><option value="cr" data-i18n="stmt.type_cr">إيصالات فقط</option><option value="dr" data-i18n="stmt.type_dr">مصاريف فقط</option><option value="don" data-i18n="stmt.type_don">تبرعات فقط</option></select></div></div><div class="ftb-act"><button class="btn primary" onclick="window.renderStmt('diwan')"><i class="ti ti-search"></i><span data-i18n="common.view">عرض</span></button></div><!-- OUTPUT-002-B Item 1: print/PDF/Excel moved to the single engine output bar rendered inside #diwan-stmt-out (de-duplicated) --></div>
+    <div class="ftb-act" style="margin-block:8px"><button type="button" class="btn primary" onclick="window.FamilyStatement.show()">معاينة نسخة العائلة</button></div>
     <div id="diwan-stmt-out"></div>
   </div>
   <div class="pg lx" id="pg-don">
@@ -1296,6 +1297,7 @@ async function updateLoginMemberCount() {
 <script defer src="/js/report-cutover.js?v=1.0"></script>
 <script defer src="/js/report-cutover-core.js?v=0.8"></script>
 <script defer src="/js/report-cutover-fund.js?v=0.8"></script>
+<script defer src="/js/family-statement.js?v=0.2"></script>
 <script defer src="/js/report-cutover-debt.js?v=0.7"></script>
 <script defer src="/js/report-cutover-donation.js?v=0.7"></script>
 <script defer src="/js/report-cutover-lists.js?v=0.7"></script>
