@@ -31,7 +31,7 @@ const hasLogo = (s) => /class="chip"/.test(s) && /<img/.test(s);
 /* 1 · default identity comes from the Profile (seeded from brand). */
 OP.reset();
 ok(/ديوان آل طه/.test(rec()), 'voucher shows the Profile org name by default');
-ok(!/diwan-finance\.com|data-qr-url/.test(rec()), 'voucher exposes no website or verification URL');
+ok([rec(),pay()].every(h=>/data-qr-url="https:\/\/www\.diwan-finance\.com\/verify\/T"/.test(h) && !/diwan-finance\.com/.test(h.replace(/data-qr-url="[^"]*"/g,''))), 'voucher QR targets verification only; no visible website');
 ok(hasLogo(rec()), 'voucher shows the logo by default (Show Logo ON)');
 ok(/توقيع الديوان/.test(rec()), 'voucher signature label comes from Profile signatoryTitle');
 
