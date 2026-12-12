@@ -300,7 +300,7 @@ function reportHeader(title,opts){
    Returns '' when both are off (no empty sign-off row). */
 function reportDfoot(qrUrl,capHtml){
   var out=(window.OutputProfile&&window.OutputProfile.output&&window.OutputProfile.output())||{};
-  var showQR=false, showSig=out.showSignature!==false;
+  var showQR=out.showQR!==false, showSig=out.showSignature!==false;
   if(!showQR&&!showSig) return '';
   var qr=showQR?('<div class="qr-u"><div class="box">'+(qrUrl?('<div data-qr-url="'+qrUrl+'"></div>'):'')
     +'</div><div class="cap">'+(capHtml||'رمز التحقق · Verification')+'</div></div>'):'';
@@ -341,7 +341,7 @@ function reportFooter(opts){
 
 /* VIS-2: single-voucher builders matching approved mockups (01 receipt / 03 payment) */
 function buildRecVoucher(r){
-  const verifyUrl='';
+  const verifyUrl=r.verification_token?'https://www.diwan-finance.com/verify/'+encodeURIComponent(r.verification_token):'';
   const meth=METHOD_LABELS[r.payment_method||'cash']||(r.payment_method||'');
   const cur=(r.currency&&r.currency!=='ILS')?('<div class="row"><div class="lbl">العملة الأصلية</div><div class="val">'+fmtD(r.amount)+' '+esc(r.currency)+' × ₪'+Number(r.exchange_rate||1).toFixed(2)+'</div></div>'):'';
   const note=r.notes?('<div class="row"><div class="lbl">البيان</div><div class="val">'+esc(r.notes)+'</div></div>'):'';
@@ -358,12 +358,12 @@ function buildRecVoucher(r){
     +cur+note
     +'</div>'
     +'<div class="amount"><div class="big cr">'+voucherMoney(FIN.amountOf(r))+'</div><div class="words">'+amountToWordsEn(FIN.amountOf(r))+'</div></div>'
-    +reportDfoot(verifyUrl,'')
+    +reportDfoot(verifyUrl,'رمز التحقق · Verification')
     +reportFooter({date:fmtDate2(new Date().toISOString()),page:'صفحة 1 / 1'})
     +'</div></div>';
 }
 function buildPayVoucher(p){
-  const verifyUrl='';
+  const verifyUrl=p.verification_token?'https://www.diwan-finance.com/verify/'+encodeURIComponent(p.verification_token):'';
   const cur=(p.currency&&p.currency!=='ILS')?('<div class="row"><div class="lbl">العملة الأصلية</div><div class="val">'+fmtD(p.amount)+' '+esc(p.currency)+' × ₪'+Number(p.exchange_rate||1).toFixed(2)+'</div></div>'):'';
   const note=p.notes?('<div class="row"><div class="lbl">البيان</div><div class="val">'+esc(p.notes)+'</div></div>'):'';
   const appr=p.approved_by?('<div class="row"><div class="lbl">معتمد من</div><div class="val">'+esc(p.approved_by)+'</div></div>'):'';
@@ -378,7 +378,7 @@ function buildPayVoucher(p){
     +cur+note+appr
     +'</div>'
     +'<div class="amount"><div class="big dr">'+voucherMoney(FIN.amountOf(p))+'</div><div class="words">'+amountToWordsEn(FIN.amountOf(p))+'</div></div>'
-    +reportDfoot(verifyUrl,'')
+    +reportDfoot(verifyUrl,'رمز التحقق · Verification')
     +reportFooter({date:fmtDate2(new Date().toISOString()),page:'صفحة 1 / 1'})
     +'</div></div>';
 }
