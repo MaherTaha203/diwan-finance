@@ -414,7 +414,7 @@ const FIN={
     let bal=0,totalCr=0,totalDr=0,opening=0;
     const openingDate='2026-01-01';
     const w=typeof window==='undefined'?{}:window;
-    const configured=Number((w.TREASURY_OPENINGS||{}).diwan ?? w.DIWAN_OPENING ?? 0);
+    const configured=Number(w.DIWAN_OPENING ?? 0);
     if(fund==='diwan' && (!to || to>=openingDate) && Number.isFinite(configured) && configured!==0){
       const date=from && from>openingDate ? from : openingDate;
       const prior=from && from>openingDate ? FIN.fundLedger(fund,openingDate,from,'').filter(r=>r.date<from).reduce((n,r)=>n+r.cr-r.dr,0) : 0;
