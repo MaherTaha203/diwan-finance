@@ -13,3 +13,6 @@ test('transfer voucher uses canonical amount and no system URL or QR',()=>{
  assert.match(ctx.reportDfoot('https://www.diwan-finance.com/verify/testtoken'),/data-qr-url/);
 });
 test('print summary permits wrapping instead of clipping',()=>assert.match(read('public/js/report-layout.js'),/\.rpt-cards\{overflow:visible;flex-wrap:wrap\}/));
+
+test('report engine fallback exposes no copy-link action',()=>assert.doesNotMatch(read('public/js/report-engine.js'),/data-action="link"/));
+test('output settings deny access when permission provider is missing',()=>{const src=read('public/js/output-settings.js');const fn=src.match(/function isAdmin\(\) \{[^\n]+\}/)[0];for(const [permissions,expected] of [[undefined,false],[{admin:()=>false},false],[{admin:()=>true},true]]){const ctx={root:{can:permissions}};assert.equal(vm.runInNewContext(fn+';isAdmin()',ctx),expected);}});
