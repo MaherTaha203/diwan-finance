@@ -253,7 +253,7 @@
       { key: isFood ? T('رصيد صندوق الغداء الحالي', 'Current Food Fund balance') : T('الرصيد الحالي', 'Current balance'),
         value: Number(f.curBal != null ? f.curBal : v.closing || 0), format: 'money' }
     ];
-    if (!isFood && v.rows && v.rows.some(function(r){return r.type==='open';})) {
+    if (!isFood && v.rows && v.rows.some(function(r){return r.type==='open' && r.openingAmount!=null;})) {
       summary.unshift({ key: T('الرصيد الافتتاحي / المرحل', 'Opening / carried balance'), value: Number(v.opening || 0), format: 'money' });
     }
     if (isFood) {
