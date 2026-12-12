@@ -27,8 +27,7 @@
   function standardItems() {
     var en = lang() === 'en';
     return [
-      { action: 'link', icon: 'ti-link', label: en ? 'Copy link' : 'نسخ الرابط' },
-      { action: 'share', icon: 'ti-share', label: en ? 'Share' : 'مشاركة' },
+      { action: 'share', icon: 'ti-share', label: en ? 'Share PDF file' : 'مشاركة ملف PDF' },
       { action: 'settings', icon: 'ti-adjustments-cog', label: en ? 'Output settings' : 'إعدادات الإخراج', admin: true }
     ];
   }
