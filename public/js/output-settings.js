@@ -14,7 +14,7 @@
 
   function t(ar, en) { return (root.LANG === 'en') ? en : ar; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function isAdmin() { return !(root.can && root.can.admin) || root.can.admin(); }
+  function isAdmin() { var permissions = typeof can !== 'undefined' ? can : root.can; return !!(permissions && typeof permissions.admin === 'function' && permissions.admin()); }
 
   function fieldRow(label, inner) {
     return '<div class="fi full"><label>' + esc(label) + '</label>' + inner + '</div>';

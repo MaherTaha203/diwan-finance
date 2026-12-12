@@ -302,6 +302,7 @@
       '.rpt-table tr{page-break-inside:avoid}' +
       '.rpt-band,.rpt-total{page-break-inside:avoid}' +
       '.rpt-header,.rpt-rule,.rpt-title,.rpt-meta,.rpt-cards{page-break-after:avoid}' +
+      '.rpt-cards{overflow:visible;flex-wrap:wrap}.rpt-card{flex:1 0 auto;min-width:0;max-width:100%;gap:4px;padding:4px 5px}.rpt-card-v{font-size:12px}.rpt-card-k{letter-spacing:0}' +
       '.rpt-mast-brand{margin-top:0}' +
       /* ONE running footer: the single home of the print date, at the foot of every
          page. Sits inside the @page bottom margin reserved by report-render-print. */
