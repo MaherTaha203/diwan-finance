@@ -253,6 +253,9 @@
       { key: isFood ? T('رصيد صندوق الغداء الحالي', 'Current Food Fund balance') : T('الرصيد الحالي', 'Current balance'),
         value: Number(f.curBal != null ? f.curBal : v.closing || 0), format: 'money' }
     ];
+    if (!isFood && v.rows && v.rows.some(function(r){return r.type==='open';})) {
+      summary.unshift({ key: T('الرصيد الافتتاحي / المرحل', 'Opening / carried balance'), value: Number(v.opening || 0), format: 'money' });
+    }
     if (isFood) {
       summary.push({ key: T('العجز التاريخي المتبقي', 'Remaining historical deficit'), value: Number(f.deficitRemaining || 0), format: 'money', tone: 'neg' });
       summary.push({ key: T('الاحتياطي + تسوية الذمم', 'Reserve + debt settlement'), value: Number(f.reservePlusDebt || 0), format: 'money' });
