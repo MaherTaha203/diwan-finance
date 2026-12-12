@@ -412,19 +412,9 @@ const FIN={
   fundLedgerView(fund,from,to,typeFilter){
     const rows=FIN.fundLedger(fund,from,to,typeFilter);
     let bal=0,totalCr=0,totalDr=0,opening=0;
-    const openingDate='2026-01-01';
-    const w=typeof window==='undefined'?{}:window;
-    const configured=Number(w.DIWAN_OPENING ?? 0);
-    if(fund==='diwan' && (!to || to>=openingDate) && Number.isFinite(configured) && configured!==0){
-      const date=from && from>openingDate ? from : openingDate;
-      const prior=from && from>openingDate ? FIN.fundLedger(fund,openingDate,from,'').filter(r=>r.date<from).reduce((n,r)=>n+r.cr-r.dr,0) : 0;
-      const amount=FIN._r2(configured+prior);
-      const idx=rows.findIndex(r=>r.date>=date);
-      rows.splice(idx<0?rows.length:idx,0,{date,name:null,desc:date===openingDate?'رصيد افتتاحي مستلم من اللجنة السابقة':'رصيد مرحل من الفترة السابقة',cr:0,dr:0,type:'open',openingAmount:amount});
-    }
-    const view=rows.map((r)=>{
-      if(r.type==='open' && r.openingAmount!=null){opening=Number(r.openingAmount);bal+=opening;}
-      else {bal+=r.cr-r.dr;totalCr+=r.cr;totalDr+=r.dr;}
+    const view=rows.map((r,i)=>{
+      bal+=r.cr-r.dr; totalCr+=r.cr; totalDr+=r.dr;
+      if(i===0&&r.type==='open') opening=r.cr-r.dr;
       return Object.assign({},r,{run:bal});
     });
     return {rows:view,opening,totalCr,totalDr,closing:bal};
@@ -736,7 +726,7 @@ const FIN={
       FIN.foodNetPosition(), Number(FIN.foodBalance())+Number(FIN.foodDeficitRemaining()));
     const lf=FIN.fundLedgerView('food','','',''), ld=FIN.fundLedgerView('diwan','','','');
     add('كشف الغداء: الرصيد الختامي ↔ دائن − مدين', lf.closing, lf.totalCr-lf.totalDr);
-    add('كشف الديوان: الرصيد الختامي ↔ دائن − مدين', ld.closing, ld.opening+ld.totalCr-ld.totalDr);
+    add('كشف الديوان: الرصيد الختامي ↔ دائن − مدين', ld.closing, ld.totalCr-ld.totalDr);
     /* — item-9 allocation conservation — */
     const a=FIN.allocateFoodDonations();
     let splitSum=0, perRecOk=true;
