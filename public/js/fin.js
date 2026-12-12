@@ -413,7 +413,8 @@ const FIN={
     const rows=FIN.fundLedger(fund,from,to,typeFilter);
     let bal=0,totalCr=0,totalDr=0,opening=0;
     const openingDate='2026-01-01';
-    const configured=Number((window.TREASURY_OPENINGS||{}).diwan ?? window.DIWAN_OPENING ?? 0);
+    const w=typeof window==='undefined'?{}:window;
+    const configured=Number((w.TREASURY_OPENINGS||{}).diwan ?? w.DIWAN_OPENING ?? 0);
     if(fund==='diwan' && (!to || to>=openingDate) && Number.isFinite(configured) && configured!==0){
       const date=from && from>openingDate ? from : openingDate;
       const prior=from && from>openingDate ? FIN.fundLedger(fund,openingDate,from,'').filter(r=>r.date<from).reduce((n,r)=>n+r.cr-r.dr,0) : 0;
@@ -422,7 +423,7 @@ const FIN={
       rows.splice(idx<0?rows.length:idx,0,{date,name:null,desc:date===openingDate?'رصيد افتتاحي مستلم من اللجنة السابقة':'رصيد مرحل من الفترة السابقة',cr:0,dr:0,type:'open',openingAmount:amount});
     }
     const view=rows.map((r)=>{
-      if(r.type==='open'){opening=Number(r.openingAmount||0);bal+=opening;}
+      if(r.type==='open' && r.openingAmount!=null){opening=Number(r.openingAmount);bal+=opening;}
       else {bal+=r.cr-r.dr;totalCr+=r.cr;totalDr+=r.dr;}
       return Object.assign({},r,{run:bal});
     });
