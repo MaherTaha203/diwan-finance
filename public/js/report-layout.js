@@ -134,8 +134,15 @@
     return '<div class="rpt-band"><span>' + esc(pick(sec.key, lang)) + '</span><span>' + val + '</span></div>';
   }
 
+  /* Remove only the exact system-generated correction tag, not manual prose. */
+  function cleanVoucherNote(value) {
+    if (typeof value !== 'string') return value;
+    return value.replace(/(?:^|\s*·\s*)تصحيح (?:للسند|السند) (?:REC|PAY)-[0-9]+\s*\(FD-034\)(?=\s*(?:·|$))/g, '').replace(/^\s*·\s*/, '').trim();
+  }
   function table(sec, lang, win) {
     var cols = sec.columns || [];
+    var mergeNotes = cols.some(function(c){return c.key==='desc';}) && cols.some(function(c){return c.key==='note'||c.key==='notes';});
+    if(mergeNotes) cols=cols.filter(function(c){return c.key!=='note'&&c.key!=='notes';}).map(function(c){return c.key==='desc'?Object.assign({},c,{header:{ar:'البيان والملاحظات',en:'Description and notes'}}):c;});
     var thead = '<thead><tr>' + cols.map(function (c) {
       return '<th class="' + colAlign(c) + '">' + esc(pick(c.header, lang)) + '</th>';
     }).join('') + '</tr></thead>';
@@ -150,7 +157,10 @@
     var shown = capped ? allRows.slice(0, win.initial) : allRows;
     var body = shown.map(function (r) {
       return '<tr>' + cols.map(function (c) {
-        return '<td class="' + colAlign(c) + '">' + cell(r[c.key], c.format, lang) + '</td>';
+        var value=r[c.key];
+        if(c.key==='note'||c.key==='notes') value=cleanVoucherNote(value);
+        if(mergeNotes&&c.key==='desc'){var d=cleanVoucherNote(pick(value,lang)), n=cleanVoucherNote(pick(r.note||r.notes,lang));value=[d,n&&n!==d?n:null].filter(Boolean).join('\n');}
+        return '<td class="' + colAlign(c) + (c.key==='desc'||c.key==='note'||c.key==='notes'?' rpt-detail':'') + '">' + cell(value, c.format, lang) + '</td>';
       }).join('') + '</tr>';
     }).join('');
     if (capped) {
@@ -260,7 +270,8 @@
     '.rpt-card-v.rpt-pos{color:var(--rpt-pos)}.rpt-card-v.rpt-neg{color:var(--rpt-neg)}' +
     '.rpt-band{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--rpt-line2);border-inline-start:3px solid var(--rpt-accent);border-radius:8px;padding:10px 14px;margin:4px 0 14px;font-size:12px;font-weight:600;color:var(--rpt-ink2)}' +
     '.rpt-tablewrap{overflow-x:auto}' +
-    '.rpt-table{width:100%;border-collapse:collapse;font-size:11px;margin-top:6px}' +
+    '.rpt-table{width:100%;border-collapse:collapse;font-size:11px;margin-top:6px;border:1px solid #a1a1aa}' +
+    '.rpt-table th,.rpt-table td{border:1px solid #a1a1aa}.rpt-table .rpt-detail{white-space:pre-wrap;overflow-wrap:anywhere;min-width:24%;width:34%}' +
     '.rpt-table thead th{background:var(--rpt-hd);color:var(--rpt-ink2);padding:6px 10px;font-weight:600;font-size:10.5px;white-space:nowrap;border-bottom:1px solid var(--rpt-line2)}' +
     '.rpt-table tbody td{padding:6px 10px;border-bottom:1px solid var(--rpt-line);vertical-align:middle}' +
     '.rpt-a-start{text-align:right}.rpt-a-center{text-align:center}.rpt-a-end{text-align:left}' +
@@ -310,7 +321,7 @@
         'border-top:1px solid var(--rpt-line);background:#fff;font-size:8px;color:var(--rpt-faint)}' +
     '}';
 
-  var ReportLayout = { build: build, formatCell: cell, REPORT_COMPONENT_CSS: REPORT_COMPONENT_CSS,
+  var ReportLayout = { cleanVoucherNote: cleanVoucherNote, build: build, formatCell: cell, REPORT_COMPONENT_CSS: REPORT_COMPONENT_CSS,
     _fmt: { money: money, moneyAbs: moneyAbs, date: fmtDate, balanceCell: balanceCell } };
 
   if (typeof root !== 'undefined') { root.ReportLayout = ReportLayout; root.REPORT_COMPONENT_CSS = REPORT_COMPONENT_CSS; }
