@@ -1,25 +1,12 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const source=fs.readFileSync(require('node:path').join(__dirname,'../public/js/fin.js'),'utf8');
-const start=source.indexOf('  fundLedgerView(fund,from,to,typeFilter){');
-const end=source.indexOf('\n  /* Member statement view:',start);
-const method=source.slice(start,end).trim().replace(/,$/,'');
-const entries=[{date:'2026-01-01',cr:100,dr:0,type:'cr'},{date:'2026-02-01',cr:0,dr:20,type:'dr'}];
-const FIN={_r2:n=>Math.round(n*100)/100,fundLedger:(fund,from,to,filter)=>entries.filter(r=>(!from||r.date>=from)&&(!to||r.date<=to)&&(!filter||r.type===filter)).map(r=>({...r}))};
-const settings={DIWAN_OPENING:10481};
-FIN.fundLedgerView=vm.runInNewContext('({'+method+'}).fundLedgerView',{FIN,window:settings});
-test('Diwan opening is separate from revenue and precedes same-day movement',()=>{
- const v=FIN.fundLedgerView('diwan','2026-01-01','2026-12-31','');
- assert.equal(v.opening,10481);assert.equal(v.totalCr,100);assert.equal(v.totalDr,20);assert.equal(v.closing,10561);assert.equal(v.rows[0].type,'open');
-});
-test('prior period carried once; 2025 and food unaffected',()=>{
- assert.equal(FIN.fundLedgerView('diwan','2026-02-01','2026-12-31','').opening,10581);
- assert.equal(FIN.fundLedgerView('diwan','2025-01-01','2025-12-31','').closing,0);
- assert.equal(FIN.fundLedgerView('food','2026-01-01','2026-12-31','').closing,80);
-});
-
-test('changing the setting updates the next statement without duplicate revenue',()=>{
- settings.DIWAN_OPENING=12000;
- try {const v=FIN.fundLedgerView('diwan','2026-01-01','2026-12-31','');assert.equal(v.opening,12000);assert.equal(v.closing,12080);assert.equal(v.totalCr,100);}
- finally {settings.DIWAN_OPENING=10481;}
-});
+const source=fs.readFileSync(require('node:path').join(__dirname,'../public/js/report-model.js'),'utf8');
+const start=source.indexOf('  function diwanOpeningView('),end=source.indexOf('  /* Runtime gatherer',start);
+const root={DIWAN_OPENING:10481};
+const project=vm.runInNewContext(source.slice(start,end)+'\ndiwanOpeningView',{root});
+const entries=[{date:'2026-01-01',cr:100,dr:0,run:100},{date:'2026-02-01',cr:0,dr:20,run:80}];
+const FIN={fundLedger:(fund,from,to)=>entries.filter(r=>r.date>=from&&r.date<=to)};
+const view={rows:entries,totalCr:100,totalDr:20,closing:80};
+test('opening precedes same-day movement, does not change revenue or source',()=>{const v=project(view,'2026-01-01','2026-12-31',FIN);assert.equal(v.opening,10481);assert.equal(v.closing,10561);assert.equal(v.totalCr,100);assert.equal(v.rows[0].type,'open');assert.equal(entries[0].run,100);});
+test('carry and pre-2026 preservation',()=>{assert.equal(project({rows:[],closing:0},'2026-02-01','2026-12-31',FIN).opening,10581);assert.equal(project(view,'2025-01-01','2025-12-31',FIN),view);});
+test('setting changes including zero reflected immediately',()=>{try{for(const n of [12000,5000,0]){root.DIWAN_OPENING=n;assert.equal(project(view,'2026-01-01','2026-12-31',FIN).closing,n+80);}}finally{root.DIWAN_OPENING=10481;}});
