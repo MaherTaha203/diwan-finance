@@ -300,7 +300,7 @@ function reportHeader(title,opts){
    Returns '' when both are off (no empty sign-off row). */
 function reportDfoot(qrUrl,capHtml){
   var out=(window.OutputProfile&&window.OutputProfile.output&&window.OutputProfile.output())||{};
-  var showQR=out.showQR!==false, showSig=out.showSignature!==false;
+  var showQR=!!qrUrl&&out.showQR!==false, showSig=out.showSignature!==false;
   if(!showQR&&!showSig) return '';
   var qr=showQR?('<div class="qr-u"><div class="box">'+(qrUrl?('<div data-qr-url="'+qrUrl+'"></div>'):'')
     +'</div><div class="cap">'+(capHtml||'رمز التحقق · Verification')+'</div></div>'):'';
