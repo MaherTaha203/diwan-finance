@@ -279,12 +279,29 @@
     };
   }
 
+  /* FIN-OPEN: statement-only projection; never mutate the engine or its rows. */
+  function diwanOpeningView(view, from, to, FIN) {
+    var date='2026-01-01', amount=Number(root.DIWAN_OPENING || 0);
+    if ((to && to<date) || !Number.isFinite(amount)) return view;
+    var start=from && from>date ? from : date;
+    if (from && from>date) {
+      amount+=FIN.fundLedger('diwan',date,from,'').filter(function(r){return r.date<from;}).reduce(function(n,r){return n+Number(r.cr||0)-Number(r.dr||0);},0);
+    }
+    amount=Math.round(amount*100)/100;
+    var rows=[], added=false;
+    function add(){rows.push({date:start,desc:start===date?'رصيد افتتاحي مستلم من اللجنة السابقة':'رصيد مرحل من الفترة السابقة',type:'open',openingAmount:amount,cr:0,dr:0,run:amount+(rows.length?Number(rows[rows.length-1].run||0):0)});added=true;}
+    (view.rows||[]).forEach(function(r){if(!added && r.date>=start)add();rows.push(Object.assign({},r,{run:Number(r.run||0)+(added?amount:0)}));});
+    if(!added)add();
+    return Object.assign({},view,{rows:rows,opening:amount,closing:Number(view.closing||0)+amount});
+  }
+
   /* Runtime gatherer for the fund statement (reads FIN/FinContract globals). */
   function fundStatementRuntime(fund, from, to, type) {
     if (typeof root.FIN === 'undefined' || !root.FIN.fundLedgerView) return null;
     var FIN = root.FIN, FC = root.FinContract || {};
     var arch = (!type && FIN.closedYearLedgerSnapshot) ? FIN.closedYearLedgerSnapshot(fund, from, to) : null;
     var view = arch || FIN.fundLedgerView(fund, from, to, type || '');
+    if (fund === 'diwan' && !arch) view = diwanOpeningView(view, from, to, FIN);
     var figures = { curBal: (fund === 'food' && FC.foodBalance) ? FC.foodBalance() : view.closing };
     if (fund === 'food') {
       figures.deficitRemaining = FC.foodDeficitRemaining ? FC.foodDeficitRemaining() : 0;
