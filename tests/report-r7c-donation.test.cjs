@@ -33,7 +33,7 @@ ok(/توثيقية: 400 ₪/.test(tab.totals.status.ar), 'totals status shows th
 
 /* ── Part B — layout renders it ── */
 const html = ReportLayout.build(dm, { lang: 'ar' }).html;
-ok(/rpt-doc/.test(html) && html.includes('850 ₪') && /سجل التبرعات/.test(html), 'layout renders the register (cash total + title)');
+ok(/rpt-doc/.test(html) && html.includes('<bdi dir="ltr">850</bdi><span') && /سجل التبرعات/.test(html), 'layout renders the register (cash total + title)');
 
 /* ── Part C — outputs-only adapter (globals stubbed) ── */
 require('../public/js/report-cutover-core.js');

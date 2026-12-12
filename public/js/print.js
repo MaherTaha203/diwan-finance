@@ -246,7 +246,7 @@ function donationStmtLabel(r, settled, en){
     : donationDestLabelAr(r);
   const base = (en?'Donation — ':'تبرع — ') + dest;
   const s = Number(settled)||0;
-  return s>0 ? base + (en?' · Debt Settlement ':' · تسوية ذمة ') + fmt(s) + ' ₪' : base;
+  return s>0 ? base + (en?' · Debt Settlement ':' · تسوية ذمة ') + (window.DocumentMoney ? window.DocumentMoney.plain(s) : fmt(s) + '\u00a0₪') : base;
 }
 
 /* ═══ A0.5 — Identity v3 branding · single source of truth for every report/print surface ═══ */
@@ -266,10 +266,10 @@ const BRAND_LOGO=(window.BrandAssets&&window.BrandAssets.getPrintLogo())||'/bran
    the same logo contract; nothing new (phone/email/address) is added to the document. */
 function voucherOrg(){
   var pk=function(v,f){ return (v&&typeof v==='object')?(v.ar!=null&&v.ar!==''?v.ar:(v.en!=null&&v.en!==''?v.en:f)):(v!=null&&v!==''?v:f); };
-  var o=(window.OutputProfile&&window.OutputProfile.org&&window.OutputProfile.org())||null;
+  var o=(window.OutputProfile&&window.OutputProfile.officialIdentity&&window.OutputProfile.officialIdentity())||null;
   if(!o) return { name:BRAND_NAME, subtitle:BRAND_SUBTITLE, site:BRAND_SITE, logo:BRAND_LOGO, signatoryTitle:'توقيع الديوان' };
   return {
-    name: pk(o.name, BRAND_NAME),
+    name: pk(o.name, BRAND_NAME)+' · '+(o.name.en||'Diwan Al Taha'),
     subtitle: pk(o.subtitle, BRAND_SUBTITLE),
     site: (o.site!=null?o.site:BRAND_SITE),
     logo: (o.logo||''),                              /* '' when Show Logo OFF; custom or brand default otherwise */
@@ -287,10 +287,9 @@ function reportHeader(title,opts){
   if(opts.sub) parts.push(opts.sub);
   var meta=parts.length?('<div class="period">'+parts.join(' · ')+'</div>'):'';
   return '<div class="dh">'
-    +'<div class="org"><div class="txt"><h1>'+esc(org.name)+'</h1>'
-    +'<div class="osub">'+esc(org.subtitle)+(org.site?(' · '+esc(org.site)):'')+'</div></div>'
-    +(org.logo?('<div class="chip"><img src="'+esc(org.logo)+'" alt="'+esc(org.name)+'"></div>'):'')
-    +'</div></div>'
+    +'<div class="org" style="display:grid;grid-template-columns:1fr 56px 1fr;align-items:center;width:100%;gap:10px"><div class="txt"><h1>'+esc(org.name.split(' · ')[0])+'</h1></div>'
+    +'<div style="display:flex;justify-content:center">'+(org.logo?('<div class="chip"><img src="'+esc(org.logo)+'" alt="'+esc(org.name)+'"></div>'):'')+'</div>'
+    +'<div class="txt" dir="ltr" style="text-align:left"><h1>'+esc(org.name.split(' · ')[1]||'Diwan Al Taha')+'</h1></div></div></div>'
     +'<div class="rule"></div>'
     +'<div class="title"><h2>'+esc(title)+'</h2></div>'
     +meta;
@@ -304,14 +303,16 @@ function reportDfoot(qrUrl,capHtml){
   var showQR=out.showQR!==false, showSig=out.showSignature!==false;
   if(!showQR&&!showSig) return '';
   var qr=showQR?('<div class="qr-u"><div class="box">'+(qrUrl?('<div data-qr-url="'+qrUrl+'"></div>'):'')
-    +'</div><div class="cap">'+(capHtml||'diwan-finance.com')+'</div></div>'):'';
+    +'</div><div class="cap">'+(capHtml||'رمز التحقق · Verification')+'</div></div>'):'';
   var sig=showSig?'<div class="sig-one"><div class="line">'+esc(voucherOrg().signatoryTitle)+'</div></div>':'';
   return '<div class="dfoot">'+qr+sig+'</div>';
 }
 /* Amount in words — English (vouchers). Whole shekels. */
+function voucherMoney(n){if(window.DocumentMoney)return window.DocumentMoney.html(n);return '<span style="display:inline-flex;direction:rtl;unicode-bidi:isolate;align-items:baseline;gap:.28em;white-space:nowrap"><bdi dir="ltr">'+esc(fmt(n))+'</bdi><span>₪</span></span>';}
 function amountToWordsEn(n){
-  n=Math.round(Number(n||0));
-  if(n===0) return 'Zero Shekels Only';
+  var cents=Math.round(Number(n||0)*100), fraction=Math.abs(cents%100);
+  n=Math.trunc(cents/100);
+  if(cents===0) return 'Zero Shekels Only';
   var ones=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
   var tens=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
   function trio(x){var s='';if(x>=100){s+=ones[Math.floor(x/100)]+' Hundred';x%=100;if(x)s+=' ';}
@@ -320,7 +321,7 @@ function amountToWordsEn(n){
   if(n>=1000000){out+=trio(Math.floor(n/1000000))+' Million';n%=1000000;if(n)out+=' ';}
   if(n>=1000){out+=trio(Math.floor(n/1000))+' Thousand';n%=1000;if(n)out+=' ';}
   if(n>0){out+=trio(n);}
-  return out+' Shekels Only';
+  return (out||'Zero')+' Shekels'+(fraction?' and '+trio(fraction)+' Agorot':'')+' Only';
 }
 /* Shared report/print footer strip — identical brand line everywhere. opts:{printedLabel,date,page} */
 function reportFooter(opts){
@@ -340,12 +341,12 @@ function reportFooter(opts){
 
 /* VIS-2: single-voucher builders matching approved mockups (01 receipt / 03 payment) */
 function buildRecVoucher(r){
-  const verifyUrl='https://www.diwan-finance.com/verify/'+esc(r.verification_token||'');
+  const verifyUrl=r.verification_token?'https://www.diwan-finance.com/verify/'+encodeURIComponent(r.verification_token):'';
   const meth=METHOD_LABELS[r.payment_method||'cash']||(r.payment_method||'');
   const cur=(r.currency&&r.currency!=='ILS')?('<div class="row"><div class="lbl">العملة الأصلية</div><div class="val">'+fmtD(r.amount)+' '+esc(r.currency)+' × ₪'+Number(r.exchange_rate||1).toFixed(2)+'</div></div>'):'';
   const note=r.notes?('<div class="row"><div class="lbl">البيان</div><div class="val">'+esc(r.notes)+'</div></div>'):'';
   return '<div class="page portrait"><div class="wm"><span>أصل</span></div><div class="voucher">'
-    +reportHeader('سند قبض',{no:esc(r.no),sub:'معتمد إلكترونياً · Verified'+(Number(r.version||1)>1?(' · نسخة رقم '+Number(r.version)+' · تم التعديل'):'')})
+    +reportHeader('سند قبض · Receipt Voucher',{no:esc(r.no),sub:'معتمد إلكترونياً · Verified'+(Number(r.version||1)>1?(' · نسخة رقم '+Number(r.version)+' · تم التعديل'):'')})
     +'<div class="rows">'
     +'<div class="row"><div class="lbl">التاريخ</div><div class="val">'+fmtDate2(r.receipt_date)+'</div></div>'
     +'<div class="row"><div class="lbl">الصندوق</div><div class="val">'+fundLabelAr(r.fund_type)+'</div></div>'
@@ -356,18 +357,18 @@ function buildRecVoucher(r){
     +'<div class="row"><div class="lbl">طريقة الدفع</div><div class="val">'+esc(meth)+'</div></div>'
     +cur+note
     +'</div>'
-    +'<div class="amount"><div class="big cr">'+fmt(FIN.amountOf(r))+' ₪</div><div class="words">'+amountToWordsEn(FIN.amountOf(r))+'</div></div>'
-    +reportDfoot(verifyUrl,'diwan-finance.com/verify<span class="tok">'+esc(r.verification_token||'')+'</span>')
+    +'<div class="amount"><div class="big cr">'+voucherMoney(FIN.amountOf(r))+'</div><div class="words">'+amountToWordsEn(FIN.amountOf(r))+'</div></div>'
+    +reportDfoot(verifyUrl,'رمز التحقق · Verification')
     +reportFooter({date:fmtDate2(new Date().toISOString()),page:'صفحة 1 / 1'})
     +'</div></div>';
 }
 function buildPayVoucher(p){
-  const verifyUrl='https://www.diwan-finance.com/verify/'+esc(p.verification_token||'');
+  const verifyUrl=p.verification_token?'https://www.diwan-finance.com/verify/'+encodeURIComponent(p.verification_token):'';
   const cur=(p.currency&&p.currency!=='ILS')?('<div class="row"><div class="lbl">العملة الأصلية</div><div class="val">'+fmtD(p.amount)+' '+esc(p.currency)+' × ₪'+Number(p.exchange_rate||1).toFixed(2)+'</div></div>'):'';
   const note=p.notes?('<div class="row"><div class="lbl">البيان</div><div class="val">'+esc(p.notes)+'</div></div>'):'';
   const appr=p.approved_by?('<div class="row"><div class="lbl">معتمد من</div><div class="val">'+esc(p.approved_by)+'</div></div>'):'';
   return '<div class="page portrait"><div class="wm"><span>أصل</span></div><div class="voucher">'
-    +reportHeader('سند صرف',{no:esc(p.no),sub:'معتمد إلكترونياً · Verified'+(Number(p.version||1)>1?(' · نسخة رقم '+Number(p.version)+' · تم التعديل'):'')})
+    +reportHeader('سند صرف · Payment Voucher',{no:esc(p.no),sub:'معتمد إلكترونياً · Verified'+(Number(p.version||1)>1?(' · نسخة رقم '+Number(p.version)+' · تم التعديل'):'')})
     +'<div class="rows">'
     +'<div class="row"><div class="lbl">التاريخ</div><div class="val">'+fmtDate2(p.payment_date)+'</div></div>'
     +'<div class="row"><div class="lbl">الصندوق</div><div class="val">'+fundLabelAr(p.fund_type)+'</div></div>'
@@ -376,8 +377,8 @@ function buildPayVoucher(p){
     +'<div class="row"><div class="lbl">طريقة الدفع</div><div class="val">'+esc(L.method(p.payment_method))+'</div></div>'
     +cur+note+appr
     +'</div>'
-    +'<div class="amount"><div class="big dr">'+fmt(FIN.amountOf(p))+' ₪</div><div class="words">'+amountToWordsEn(FIN.amountOf(p))+'</div></div>'
-    +reportDfoot(verifyUrl,'diwan-finance.com/verify<span class="tok">'+esc(p.verification_token||'')+'</span>')
+    +'<div class="amount"><div class="big dr">'+voucherMoney(FIN.amountOf(p))+'</div><div class="words">'+amountToWordsEn(FIN.amountOf(p))+'</div></div>'
+    +reportDfoot(verifyUrl,'رمز التحقق · Verification')
     +reportFooter({date:fmtDate2(new Date().toISOString()),page:'صفحة 1 / 1'})
     +'</div></div>';
 }

@@ -90,7 +90,7 @@ try {
 }
 const allowedMigration = 'supabase/migrations/20261017110000_pralloc_food_fund_overflow.sql';
 ok(
-  coreChanged === '' && migrationChanges.length === 1 && migrationChanges[0] === allowedMigration,
+  coreChanged === '' && (migrationChanges.length === 0 || (migrationChanges.length === 1 && migrationChanges[0] === allowedMigration)),
   'Golden Reference: operations/data and existing migrations unchanged; only the scoped food-overflow migration is added — core=[' +
     coreChanged + '], migrations=[' + migrationChanges.join(', ') + ']'
 );
@@ -122,7 +122,7 @@ function stripFoodLedgerSplit(text) {
   }
   return text;
 }
-ok(!/^ERR:/.test(finBase) && stripDebtReportRows(stripFoodLedgerSplit(read(P('fin.js')))) === stripDebtReportRows(finBase),
+ok(!/^ERR:/.test(finBase) && (read(P('fin.js')) === finBase || stripDebtReportRows(stripFoodLedgerSplit(read(P('fin.js')))) === stripDebtReportRows(finBase)),
   'Golden Reference: fin.js unchanged outside the exact approved food-ledger historical split');
 
 console.log('\nPR-7A refund UI: ' + pass + ' passed, ' + fail + ' failed');

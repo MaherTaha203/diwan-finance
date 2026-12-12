@@ -31,31 +31,31 @@ const hasLogo = (s) => /class="chip"/.test(s) && /<img/.test(s);
 /* 1 · default identity comes from the Profile (seeded from brand). */
 OP.reset();
 ok(/ديوان آل طه/.test(rec()), 'voucher shows the Profile org name by default');
-ok(/diwan-finance\.com/.test(rec()), 'voucher shows the Profile site by default');
+ok([rec(),pay()].every(h=>/data-qr-url="https:\/\/www\.diwan-finance\.com\/verify\/T"/.test(h) && !/diwan-finance\.com/.test(h.replace(/data-qr-url="[^"]*"/g,''))), 'voucher QR targets verification only; no visible website');
 ok(hasLogo(rec()), 'voucher shows the logo by default (Show Logo ON)');
 ok(/توقيع الديوان/.test(rec()), 'voucher signature label comes from Profile signatoryTitle');
 
 /* 2 · a real identity change PROPAGATES to both vouchers (single source of truth). */
 OP.set({ organization: { name: { ar: 'مؤسسة الاختبار', en: 'Test Org' }, site: 'test.example' } });
-ok(/مؤسسة الاختبار/.test(rec()) && /test\.example/.test(rec()), 'changed org name + site propagate to the receipt voucher');
-ok(/مؤسسة الاختبار/.test(pay()), 'the payment voucher reads the same changed Profile identity');
-ok(!/ديوان آل طه/.test(rec().split('سند قبض')[0]), 'the old hard-coded name is gone from the masthead (no second source)');
+ok(/ديوان آل طه/.test(rec()) && !/test\.example|مؤسسة الاختبار/.test(rec()), 'official receipt identity ignores local overrides');
+ok(/ديوان آل طه/.test(pay()) && !/test\.example|مؤسسة الاختبار/.test(pay()), 'official payment identity ignores local overrides');
+ok(/Diwan Al Taha/.test(rec()), 'official bilingual name');
 
 /* 3 · Show Logo OFF hides the logo in print/PDF but keeps it stored; ON returns it. */
 OP.set({ organization: { logo: 'data:img-custom' }, output: { showLogo: false } });
 ok(!hasLogo(rec()), 'Show Logo OFF ⇒ no logo in the voucher (print/PDF)');
 ok(OP.get().organization.logo === 'data:img-custom', 'the stored logo is kept while hidden');
 OP.set({ output: { showLogo: true } });
-ok(hasLogo(rec()) && /data:img-custom/.test(rec()), 'Show Logo ON ⇒ the same stored (custom) logo returns');
+ok(hasLogo(rec()) && !/data:img-custom/.test(rec()), 'Show Logo ON ⇒ the original official logo returns');
 
 /* 4 · signatory title is Profile-driven (already-displayed field, now single-sourced). */
 OP.set({ organization: { signatoryTitle: { ar: 'اعتماد المدير', en: 'Director' } } });
-ok(/اعتماد المدير/.test(rec()), 'signature label follows the Profile signatoryTitle');
+ok(/توقيع الديوان/.test(rec()), 'official signature label is retained');
 
 /* 5 · the org identity appears ONCE (no duplication) in the masthead. */
 OP.reset();
 const body = rec();
-ok((body.match(/class="osub"/g) || []).length === 1, 'the org subtitle/site line appears exactly once (no duplicate identity band)');
+ok((body.match(/class="osub"/g) || []).length === 0, 'no subtitle or website band');
 
 OP.reset();
 console.log(fail ? ('FAILED — ' + pass + ' passed, ' + fail + ' failed') : ('ALL PASS — ' + pass + ' passed'));

@@ -12,41 +12,10 @@
   'use strict';
 
   function t(ar, en) { return (root.LANG === 'en') ? en : ar; }
-  function link() { return (root.ReportDeepLink && root.ReportDeepLink.current) ? root.ReportDeepLink.current() : (typeof location !== 'undefined' ? location.href : ''); }
-  function notify(msg) { if (typeof root.toast === 'function') root.toast(msg, 'ok'); }
-
-  /* last-resort clipboard for browsers/contexts without navigator.clipboard. */
-  function legacyCopy(text, done) {
-    try {
-      var ta = document.createElement('textarea');
-      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select();
-      var okc = document.execCommand && document.execCommand('copy');
-      document.body.removeChild(ta);
-      if (okc) done();
-    } catch (e) { /* silent — nothing more we can do */ }
-  }
-
-  function copyLink() {
-    var url = link();
-    var done = function () { notify(t('تم نسخ الرابط', 'Link copied')); };
-    if (root.navigator && navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).then(done).catch(function () { legacyCopy(url, done); });
-    } else {
-      legacyCopy(url, done);
-    }
-  }
-
-  function share() {
-    var url = link();
-    var titleEl = document.querySelector('.pg.on .rpt-title, .pg.on h1, .pg.on h2');
-    var title = (titleEl && titleEl.textContent && titleEl.textContent.trim()) || document.title || t('تقرير', 'Report');
-    if (root.navigator && navigator.share) {
-      navigator.share({ title: title, url: url }).catch(function () { /* user-cancelled or unsupported payload — no-op */ });
-    } else {
-      copyLink();   /* graceful fallback: put the link on the clipboard */
-    }
-  }
+  function link() { return ''; }
+  function notice() { if (typeof root.toast === 'function') root.toast(t('لأسباب أمنية، احفظ الكشف PDF ثم شارك الملف فقط.','For security, save the report as PDF and share only the file.'),'ok'); }
+  function copyLink() { notice(); }
+  function share() { notice(); }
 
   /* one delegate for every current + future engine output bar. */
   if (typeof document !== 'undefined' && document.addEventListener) {

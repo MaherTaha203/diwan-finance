@@ -25,8 +25,9 @@
   function pick(v, lang) { return (v && typeof v === 'object' && ('ar' in v || 'en' in v)) ? (lang === 'en' ? (v.en != null ? v.en : v.ar) : (v.ar != null ? v.ar : v.en)) : v; }
   /* OUTPUT-002-C F-2 — currency reads "number then ₪" (Arabic-conventional order),
      e.g. "200 ₪" not "₪ 200". The numeral group stays isolated LTR via .rpt-num. */
-  function money(n) { var x = Number(n || 0); return Math.round(x).toLocaleString('en-US') + ' ₪'; }
-  function moneyAbs(n) { return Math.abs(Math.round(Number(n || 0))).toLocaleString('en-US') + ' ₪'; }
+  function money(n) { if(root.DocumentMoney)return root.DocumentMoney.plain(n); var x = Number(n || 0); return x.toLocaleString('en-US', {maximumFractionDigits:2}) + '\u00a0₪'; }
+  function moneyMarkup(n, absolute) { if(root.DocumentMoney)return root.DocumentMoney.html(n,absolute); var value = (absolute ? moneyAbs(n) : money(n)).replace(/\s*₪$/, ''); return '<span class="rpt-money" dir="rtl"><bdi dir="ltr">' + esc(value) + '</bdi><span class="rpt-currency">₪</span></span>'; }
+  function moneyAbs(n) { if(root.DocumentMoney)return root.DocumentMoney.plain(n,true); return Math.abs(Number(n || 0)).toLocaleString('en-US', {maximumFractionDigits:2}) + '\u00a0₪'; }
   function fmtDate(d) { if (!d) return '—'; try { var dt = new Date(d); if (isNaN(dt)) return String(d); var p = function (x) { return String(x).padStart(2, '0'); }; return p(dt.getDate()) + '/' + p(dt.getMonth() + 1) + '/' + dt.getFullYear(); } catch (e) { return String(d); } }
 
   /* one balance cell: signed → abs + Dr/Cr tag (matches the current statement) */
@@ -34,14 +35,14 @@
     var n = Number(v || 0);
     var tag = n > 0 ? '<span class="rpt-tag rpt-dr">' + (lang === 'en' ? 'Dr' : 'مدين') + '</span>'
       : n < 0 ? '<span class="rpt-tag rpt-cr">' + (lang === 'en' ? 'Cr' : 'دائن') + '</span>' : '';
-    return '<span class="rpt-num">' + moneyAbs(n) + '</span>' + tag;
+    return moneyMarkup(n, true) + tag;
   }
 
   /* render one cell value by its column format */
   function cell(value, format, lang) {
     if (value == null || value === '') return '<span class="rpt-mut">—</span>';
     switch (format) {
-      case 'money': return '<span class="rpt-num">' + money(value) + '</span>';
+      case 'money': return moneyMarkup(value);
       case 'balance': return balanceCell(value, lang);
       case 'date': return '<span class="rpt-num">' + fmtDate(value) + '</span>';
       case 'int': case 'num': return '<span class="rpt-num">' + esc(value) + '</span>';
@@ -73,7 +74,7 @@
      once in the footer. On continuation pages nothing of this repeats; only the
      table's own column headers repeat (table-header-group), which is not duplication. */
   function header(meta, lang, target) {
-    var org = orgOf(meta);
+    var org = (root.OutputProfile && root.OutputProfile.officialIdentity) ? root.OutputProfile.officialIdentity() : orgOf(meta);
     /* OUTPUT-002-C UX Slice 1 — the whole document-brand masthead (logo + org name +
        system name + website) is DOCUMENT identity and belongs to Print/PDF only. On
        SCREEN it is never rendered: the org name and the website are part of the
@@ -86,11 +87,11 @@
     var printLogo = org.logo
       ? '<div class="rpt-hd-chip"><img src="' + esc(org.logo) + '" alt=""></div>' : '';
     return '<div class="rpt-mast-brand"><header class="rpt-header">' +
-      '<div class="rpt-hd-org"><div class="rpt-hd-txt"><div class="rpt-hd-name">' + esc(pick(org.name, lang)) + '</div>' +
-      (org.subtitle ? '<div class="rpt-hd-sub">' + esc(pick(org.subtitle, lang)) + (org.site ? ' · ' + esc(org.site) : '') + '</div>' : '') + '</div>' +
-      printLogo + '</div>' +
+      '<div class="rpt-hd-org"><div class="rpt-hd-name">' + esc(pick(org.name, 'ar')) + '</div>' +
+      '<div class="rpt-hd-center">' + printLogo + '</div>' +
+      '<div class="rpt-hd-name rpt-hd-en" dir="ltr">' + esc(pick(org.name, 'en')) + '</div></div>' +
       '</header><div class="rpt-rule"></div></div>' +
-      '<div class="rpt-title"><h1>' + esc(pick(meta.title, lang)) + '</h1></div>' +
+      '<div class="rpt-title"><h1>' + esc(pick(meta.title, 'ar')) + (pick(meta.title, 'en') !== pick(meta.title, 'ar') ? ' · ' + esc(pick(meta.title, 'en')) : '') + '</h1></div>' +
       metaLine(meta, lang);
   }
 
@@ -123,13 +124,13 @@
       var tone = s.tone === 'pos' ? ' rpt-pos' : s.tone === 'neg' ? ' rpt-neg' : '';
       /* money must be LTR-isolated (.rpt-num) so the "number ₪" order survives bidi
          in the RTL card; balanceCell already isolates, plain text stays as-is. */
-      var val = s.format === 'balance' ? balanceCell(s.value, lang) : s.format === 'money' ? ('<span class="rpt-num">' + money(s.value) + '</span>') : esc(pick(s.value, lang));
+      var val = s.format === 'balance' ? balanceCell(s.value, lang) : s.format === 'money' ? moneyMarkup(s.value) : esc(pick(s.value, lang));
       return '<div class="rpt-card"><div class="rpt-card-k">' + esc(pick(s.key, lang)) + '</div><div class="rpt-card-v' + tone + '">' + val + '</div></div>';
     }).join('') + '</div>';
   }
 
   function band(sec, lang) {
-    var val = sec.format === 'balance' ? balanceCell(sec.value, lang) : ('<span class="rpt-num">' + money(sec.value) + '</span>');
+    var val = sec.format === 'balance' ? balanceCell(sec.value, lang) : moneyMarkup(sec.value);
     return '<div class="rpt-band"><span>' + esc(pick(sec.key, lang)) + '</span><span>' + val + '</span></div>';
   }
 
@@ -237,33 +238,34 @@
     '.rpt-doc{font-family:var(--rpt-fa);color:var(--rpt-ink);direction:rtl;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
     '.rpt-doc *{box-sizing:border-box}' +
     '.rpt-num{font-family:var(--rpt-fe);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}' +
+    '.rpt-money{display:inline-flex;direction:rtl;unicode-bidi:isolate;align-items:baseline;gap:.28em;white-space:nowrap;font-family:var(--rpt-fe);font-variant-numeric:tabular-nums}.rpt-money bdi{direction:ltr;unicode-bidi:isolate}.rpt-currency{flex:none}' +
     '.rpt-mut{color:var(--rpt-faint)}' +
     '.rpt-header{display:flex;justify-content:space-between;align-items:flex-start}' +
     '.rpt-hd-date{font-size:11px;color:var(--rpt-muted);font-weight:600;padding-top:8px}' +
-    '.rpt-hd-org{display:flex;gap:14px;align-items:center}.rpt-hd-txt{text-align:right}' +
+    '.rpt-hd-org{width:100%;display:grid;grid-template-columns:1fr 56px 1fr;gap:10px;align-items:center}.rpt-hd-center{display:flex;justify-content:center}.rpt-hd-en{text-align:left}.rpt-hd-txt{text-align:right}' +
     '.rpt-hd-name{font-size:18px;font-weight:700;line-height:1.2;letter-spacing:-.2px}' +
     '.rpt-hd-sub{font-size:10px;color:var(--rpt-muted);margin-top:4px;line-height:1.7}' +
     '.rpt-hd-chip{width:56px;height:56px;flex:none;display:grid;place-items:center}.rpt-hd-chip img{width:100%;height:100%;object-fit:contain}' +
-    '.rpt-rule{height:2px;background:var(--rpt-ink);border-radius:2px;margin-top:14px}' +
-    '.rpt-title{text-align:center;margin:18px 0 6px}.rpt-title h1,.rpt-title h2{font-size:19px;font-weight:700;display:inline-block;margin:0}' +
-    '.rpt-meta{text-align:center;margin:11px 0 18px;font-size:11.5px;color:var(--rpt-muted);font-weight:500;line-height:1.9}.rpt-meta b{color:var(--rpt-ink2);font-weight:600}' +
+    '.rpt-rule{height:2px;background:var(--rpt-ink);border-radius:2px;margin-top:7px}' +
+    '.rpt-title{text-align:center;margin:12px 0 3px}.rpt-title h1,.rpt-title h2{font-size:19px;font-weight:700;display:inline-block;margin:0}' +
+    '.rpt-meta{text-align:center;margin:4px 0 8px;font-size:11.5px;color:var(--rpt-muted);font-weight:500;line-height:1.5}.rpt-meta b{color:var(--rpt-ink2);font-weight:600}' +
     /* OUTPUT-002-C — KPIs as a FLAT enterprise stat strip (Swiss), shown once at the
        top. No rounded cards / no big boxes: a single ruled row, cells split by hairlines,
        values right-aligned tabular. */
-    '.rpt-cards{display:flex;gap:0;margin:14px 0 6px;border-top:1.5px solid var(--rpt-ink);border-bottom:1px solid var(--rpt-line2)}' +
-    '.rpt-card{flex:1;padding:8px 12px;text-align:right;border-inline-start:1px solid var(--rpt-line)}' +
+    '.rpt-cards{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:0;margin:8px 0 4px;border-top:1.5px solid var(--rpt-ink);border-bottom:1px solid var(--rpt-line2)}' +
+    '.rpt-card{flex:1 0 auto;min-width:max-content;white-space:nowrap;display:flex;align-items:center;justify-content:flex-start;direction:rtl;gap:6px;padding:5px 7px;text-align:right;border-inline-start:1px solid var(--rpt-line)}' +
     '.rpt-card:first-child{border-inline-start:0}' +
-    '.rpt-card-k{font-size:9px;letter-spacing:.03em;color:var(--rpt-muted);font-weight:600}' +
-    '.rpt-card-v{font-size:14px;font-weight:700;margin-top:3px;font-family:var(--rpt-fe);font-variant-numeric:tabular-nums;color:var(--rpt-ink)}' +
+    '.rpt-card-k{white-space:nowrap;flex-shrink:0;font-size:9px;letter-spacing:.03em;color:var(--rpt-muted);font-weight:600}' +
+    '.rpt-card-v{font-size:14px;font-weight:700;margin-top:0;white-space:nowrap;flex-shrink:0;font-family:var(--rpt-fe);font-variant-numeric:tabular-nums;color:var(--rpt-ink)}' +
     '.rpt-card-v.rpt-pos{color:var(--rpt-pos)}.rpt-card-v.rpt-neg{color:var(--rpt-neg)}' +
     '.rpt-band{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--rpt-line2);border-inline-start:3px solid var(--rpt-accent);border-radius:8px;padding:10px 14px;margin:4px 0 14px;font-size:12px;font-weight:600;color:var(--rpt-ink2)}' +
     '.rpt-tablewrap{overflow-x:auto}' +
     '.rpt-table{width:100%;border-collapse:collapse;font-size:11px;margin-top:6px}' +
-    '.rpt-table thead th{background:var(--rpt-hd);color:var(--rpt-ink2);padding:9px 10px;font-weight:600;font-size:10.5px;white-space:nowrap;border-bottom:1px solid var(--rpt-line2)}' +
-    '.rpt-table tbody td{padding:9px 10px;border-bottom:1px solid var(--rpt-line);vertical-align:middle}' +
+    '.rpt-table thead th{background:var(--rpt-hd);color:var(--rpt-ink2);padding:6px 10px;font-weight:600;font-size:10.5px;white-space:nowrap;border-bottom:1px solid var(--rpt-line2)}' +
+    '.rpt-table tbody td{padding:6px 10px;border-bottom:1px solid var(--rpt-line);vertical-align:middle}' +
     '.rpt-a-start{text-align:right}.rpt-a-center{text-align:center}.rpt-a-end{text-align:left}' +
     '.rpt-tag{font-family:var(--rpt-fa);font-size:10px;font-weight:600;margin-inline-start:5px}.rpt-tag.rpt-dr{color:var(--rpt-neg)}.rpt-tag.rpt-cr{color:var(--rpt-pos)}' +
-    '.rpt-table tr.rpt-total td{border-top:2px solid var(--rpt-accent);font-weight:800;font-size:12px;padding:11px 10px}' +
+    '.rpt-table tr.rpt-total td{border-top:2px solid var(--rpt-accent);font-weight:800;font-size:12px;padding:8px 10px}' +
     '.rpt-status{font-weight:500;color:var(--rpt-ink2)}' +
     '.rpt-notes{font-size:10px;color:var(--rpt-muted);margin:6px 0}' +
     '.rpt-footer{border-top:1px solid var(--rpt-line);margin-top:24px;padding-top:8px;display:flex;justify-content:space-between;font-size:9px;color:var(--rpt-faint)}' +
