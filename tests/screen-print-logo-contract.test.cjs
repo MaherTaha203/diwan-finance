@@ -32,8 +32,8 @@ ok(/rpt-title/.test(scr.html), 'SCREEN: the report title is still shown (only th
 const prn = ReportLayout.build(model(LOGO), { lang: 'ar', target: 'print' });
 ok(/rpt-hd-chip/.test(prn.html) && /<img/.test(prn.html),
   'PRINT: document logo IS rendered when Show Logo is enabled (org.logo present)');
-ok(/rpt-mast-brand/.test(prn.html) && /ديوان آل طه/.test(prn.html) && /diwan-finance\.com/.test(prn.html),
-  'PRINT: the full brand masthead (logo + org name + website) IS rendered');
+ok(/rpt-mast-brand/.test(prn.html) && /ديوان آل طه/.test(prn.html) && !/diwan-finance\.com/.test(prn.html),
+  'PRINT: the official masthead (logo + org name, no website) IS rendered');
 
 /* 3 · PDF path uses the same target !== screen branch → logo present. */
 const pdf = ReportLayout.build(model(LOGO), { lang: 'ar', target: 'pdf' });
