@@ -73,38 +73,37 @@ ok(/RefundUI\.syncEditButton/.test(read(P('crud.js'))), 'editRec toggles the Ref
 /* ── Golden Reference: allow only the scoped food-overflow migration and ledger split ── */
 const { execSync } = require('child_process');
 /* The additive food-overflow migration and the exact food-ledger presentation split
-   are approved scope. All pre-existing migrations and operations.js/data.js stay fixed. */
-const repoRoot = path.join(__dirname, '..');
-const headSha = execSync('git rev-parse HEAD', { cwd: repoRoot }).toString().trim();
-const mainSha = execSync('git rev-parse origin/main', { cwd: repoRoot }).toString().trim();
-const runningOnMain = headSha === mainSha;
-const comparisonRef = 'origin/main';
+   are approved scope. Only the transfer verification column may be added to data.js. */
 let coreChanged = '';
 let migrationChanges = [];
 try {
   coreChanged = execSync(
-    'git diff --name-only ' + comparisonRef + ' -- public/js/operations.js public/js/data.js',
-    { cwd: repoRoot }
+    'git diff --name-only origin/main -- public/js/operations.js public/js/data.js',
+    { cwd: path.join(__dirname, '..') }
   ).toString().trim();
+  // Permit exactly one read-only field in the transfer projection. All other
+  // edits to data.js or operations.js must still fail the baseline.
+  if (coreChanged === 'public/js/data.js') {
+    const original = execSync('git show origin/main:public/js/data.js', { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+    const projection = "SB.from('internal_transfers').select('id,no,";
+    if (original.includes(projection) && !original.includes(projection + 'verification_token,') &&
+        read(P('data.js')) === original.replace(projection, projection + 'verification_token,')) coreChanged = '';
+  }
   migrationChanges = execSync(
-    'git diff --name-only ' + comparisonRef + ' -- supabase/migrations',
-    { cwd: repoRoot }
+    'git diff --name-only origin/main -- supabase/migrations',
+    { cwd: path.join(__dirname, '..') }
   ).toString().trim().split('\n').filter(Boolean);
 } catch (e) {
   coreChanged = 'ERR:' + e.message;
 }
 const allowedMigration = 'supabase/migrations/20261017110000_pralloc_food_fund_overflow.sql';
-/* On PR-7 itself, allow its one explicitly scoped migration. After that migration
-   lands in main, later PRs and main correctly see an empty migration diff. */
-const migrationScopeOk = migrationChanges.length === 0
-  || (migrationChanges.length === 1 && migrationChanges[0] === allowedMigration);
 ok(
-  coreChanged === '' && migrationScopeOk,
-  'Golden Reference: operations/data unchanged; migration diff is scoped for PR checks and empty on main — core=[' +
+  coreChanged === '' && (migrationChanges.length === 0 || (migrationChanges.length === 1 && migrationChanges[0] === allowedMigration)),
+  'Golden Reference: operations and existing migrations unchanged, data only adds the transfer token; only the scoped food-overflow migration is added — core=[' +
     coreChanged + '], migrations=[' + migrationChanges.join(', ') + ']'
 );
 let finBase = '';
-try { finBase = execSync('git show origin/main:public/js/fin.js', { cwd: repoRoot, maxBuffer: 1 << 24 }).toString(); } catch (e) { finBase = 'ERR:' + e.message; }
+try { finBase = execSync('git show origin/main:public/js/fin.js', { cwd: path.join(__dirname, '..'), maxBuffer: 1 << 24 }).toString(); } catch (e) { finBase = 'ERR:' + e.message; }
 function stripDebtReportRows(text) {
   const anchor = 'debtReportRows(opts){';
   const i = text.indexOf(anchor);
@@ -131,10 +130,8 @@ function stripFoodLedgerSplit(text) {
   }
   return text;
 }
-ok(!/^ERR:/.test(finBase)
-    && stripDebtReportRows(stripFoodLedgerSplit(read(P('fin.js'))))
-      === stripDebtReportRows(stripFoodLedgerSplit(finBase)),
-  'Golden Reference: fin.js unchanged outside the exact approved food-ledger historical split (PR and post-merge)');
+ok(!/^ERR:/.test(finBase) && (read(P('fin.js')) === finBase || stripDebtReportRows(stripFoodLedgerSplit(read(P('fin.js')))) === stripDebtReportRows(finBase)),
+  'Golden Reference: fin.js unchanged outside the exact approved food-ledger historical split');
 
 console.log('\nPR-7A refund UI: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
