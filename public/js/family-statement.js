@@ -6,7 +6,8 @@
     'تنظيف':'تنظيف','Cleaning':'تنظيف','صيانة':'صيانة','Maintenance':'صيانة',
     'مصاريف إطعام عزاء':'مصاريف إطعام عزاء','Funeral Food Expenses':'مصاريف إطعام عزاء'
   });
-  const money=n=>new Intl.NumberFormat('en-US',{minimumFractionDigits:0,maximumFractionDigits:2}).format(n)+' ₪';
+  const money=n=>root.DocumentMoney?root.DocumentMoney.plain(n):new Intl.NumberFormat('en-US',{minimumFractionDigits:0,maximumFractionDigits:2}).format(n)+' ₪';
+  const amount=n=>root.DocumentMoney?root.DocumentMoney.html(n):esc(money(n));
   const safeDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)?s:'';
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const cents=n=>{if(typeof n!=='number'||!Number.isFinite(n))throw Error('invalid amount');const c=Math.round(n*100);if(!Number.isSafeInteger(c)||Math.abs(n*100-c)>0.00001)throw Error('invalid precision');return c;};
@@ -43,8 +44,8 @@
     .family-report *{box-sizing:border-box}.family-report h1{font-size:23px;margin:0}.family-report h2{font-size:17px;margin:20px 0 8px}
     .family-report .fr-head{border-bottom:3px solid #203954;padding-bottom:10px;margin-bottom:16px}.family-report .fr-sub{color:#526176;font-size:13px}
     .family-report .fr-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-    .family-report .fr-kpi{background:#f0f4f7;border:1px solid #d9e0e7;border-radius:8px;padding:10px;min-width:0}
-    .family-report .fr-kpi strong{display:block;font-size:clamp(15px,3vw,24px);font-variant-numeric:tabular-nums}
+    .family-report .fr-kpi{background:#f0f4f7;border:1px solid #d9e0e7;border-radius:8px;padding:6px;min-width:0;display:flex;align-items:center;gap:6px;white-space:nowrap}
+    .family-report .fr-kpi strong{display:inline-flex;font-size:13px;font-variant-numeric:tabular-nums}
     .family-report table{border-collapse:collapse;width:100%;font-size:13px}.family-report th,.family-report td{padding:7px;border-bottom:1px solid #dce3e9;text-align:right}
     .family-report thead{background:#203954;color:white}.family-report tbody tr:nth-child(even){background:#f4f6f8}
     .family-report .fr-num{direction:ltr;text-align:left;white-space:nowrap}.family-report .fr-note{color:#526176;font-size:12px;margin:12px 0}
@@ -56,14 +57,14 @@
   `;
   function body(p){
     const period=(p.from||'غير محدد')+' — '+(p.to||'غير محدد');
-    const tile=(label,value)=>'<div class="fr-kpi">'+label+'<strong dir="ltr">'+esc(money(value))+'</strong></div>';
-    const cat=p.categories.map(r=>'<tr><td>'+esc(r.label)+'</td><td class="fr-num">'+esc(money(r.amount))+'</td></tr>').join('');
-    const rows=p.rows.map(r=>'<tr><td>'+esc(r.date)+'</td><td>'+esc(r.label)+'</td><td class="fr-num">'+(r.credit?esc(money(r.credit)):'—')+'</td><td class="fr-num">'+(r.debit?esc(money(r.debit)):'—')+'</td></tr>').join('');
+    const tile=(label,value)=>'<div class="fr-kpi">'+label+'<strong dir="ltr">'+amount(value)+'</strong></div>';
+    const cat=p.categories.map(r=>'<tr><td>'+esc(r.label)+'</td><td class="fr-num">'+amount(r.amount)+'</td></tr>').join('');
+    const rows=p.rows.map(r=>'<tr><td>'+esc(r.date)+'</td><td>'+esc(r.label)+'</td><td class="fr-num">'+(r.credit?amount(r.credit):'—')+'</td><td class="fr-num">'+(r.debit?amount(r.debit):'—')+'</td></tr>').join('');
     return '<article class="family-report" lang="ar" dir="rtl"><header class="fr-head"><div class="fr-sub">ديوان آل طه · سردا</div><h1>التقرير المالي للعائلة</h1><div class="fr-sub">صندوق الديوان | الفترة: '+esc(period)+'</div></header>'+
       '<div class="fr-kpis">'+tile('الإيرادات',p.income)+tile('المصروفات',p.expense)+tile('صافي حركة الفترة',p.net)+'</div>'+
       '<p class="fr-note">صافي حركة الفترة هو الفرق المسجل بين الإيرادات والمصروفات، ولا يمثل النقد المتوفر فعليًا أو الرصيد الافتتاحي.</p>'+
       '<h2>المصروفات حسب البند</h2><table><thead><tr><th>البند</th><th class="fr-num">المبلغ</th></tr></thead><tbody>'+(cat||'<tr><td colspan="2">لا توجد مصروفات</td></tr>')+'</tbody></table>'+
-      '<h2>تفاصيل الحركات المالية</h2><table><thead><tr><th>التاريخ</th><th>البيان</th><th class="fr-num">إيراد</th><th class="fr-num">مصروف</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4">لا توجد حركات</td></tr>')+'</tbody><tfoot><tr><th colspan="2">الإجمالي</th><th class="fr-num">'+esc(money(p.income))+'</th><th class="fr-num">'+esc(money(p.expense))+'</th></tr></tfoot></table>'+
+      '<h2>تفاصيل الحركات المالية</h2><table><thead><tr><th>التاريخ</th><th>البيان</th><th class="fr-num">إيراد</th><th class="fr-num">مصروف</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4">لا توجد حركات</td></tr>')+'</tbody><tfoot><tr><th colspan="2">الإجمالي</th><th class="fr-num">'+amount(p.income)+'</th><th class="fr-num">'+amount(p.expense)+'</th></tr></tfoot></table>'+
       (p.nonCash?'<p class="fr-note">الحركات غير المؤثرة في إجماليات الصندوق، ومنها بعض التبرعات المسجلة في سجل مستقل، غير مدرجة في هذا الكشف.</p>':'')+
       '<footer class="fr-footer">إعداد لجنة ديوان آل طه · نسخة للاطلاع العائلي · جميع المبالغ بالشيكل</footer></article>';
   }
