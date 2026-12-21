@@ -142,5 +142,18 @@ function annualDebtYear(id, y) {
   ok(eq(sumPaid, sumByWaterfall), 'aggregate Σ selPaid == Σ waterfall per-year paid (no drift): ' + sumPaid);
 })();
 
+/* A cancelled receipt must stop contributing on every surface. */
+const cancelled = DB.receipts.find(r => r.member_id === 'MULTI');
+cancelled.is_deleted = true;
+DB._alloc = null;
+const afterCancel = annualDebtYear('MULTI', 2026);
+ok(eq(afterCancel.selPaid, 100) && eq(afterCancel.current, 100),
+  'cancellation leaves exactly one active installment in the debt report');
+ok(eq(FIN.memberStatement('MULTI').finalBalance, 100) &&
+   eq(FIN.memberDelinquency('MULTI').byYear[2026].remaining, 100),
+   'cancellation agrees with statement and delinquency');
+ok(eq(annualDebtYear('SPAN', 2025).selPaid, 200) && eq(annualDebtYear('SPAN', 2026).selPaid, 100),
+   'unrelated member and year allocations stay unchanged');
+
 console.log('\n' + (fail === 0 ? '✅ ALL PASS' : '❌ ' + fail + ' FAILED') + ' · ' + pass + ' checks');
 process.exit(fail === 0 ? 0 : 1);
