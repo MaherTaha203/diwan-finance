@@ -47,9 +47,9 @@ Every one carries a large pre-2025 historical balance — consistent with the ex
 **Combination of (1) and (2); truth is NOT stale.**
 1. **Misplaced migrated data** — the full "Payments during 2025" (which includes pre-2025 arrears service) was written to `member_subscriptions[2025].paid_amount_ils` uncapped, instead of the certified capped-at-due form with overflow → `credit_balance_ils`.
 2. **Allocation-engine source-boundary defect** — `FIN.memberAllocation` (`public/js/fin.js:196-197`) folds stored-row overpayment `max(0, paid − due)` into the same fungible pool as live receipts and cascades it oldest-first into 2026, **violating the frozen boundary** that the engine governs live payments only.
-3. **Stale truth?** — **No.** The owner-approved truth (2026 unpaid) is *correct*; the member did not prepay 2026. The derived cascade is what's wrong.
+3. **Status reconciliation.** The audit lists eleven unpaid statuses and one partial status for 2026. In the partial example, the 435 payment covers the source year's 200 due, 200 in historical debt, then 35 toward 2026. This leaves 165 outstanding. The authoritative status remains independent of the amount calculation.
 
-The cascade is currently **latent**: the Delinquent report and Dues workspace display the truth-overridden status, so 2026 shows "unpaid" there. #273 would make the Annual Debt report display `byYear.paid` (the derived cascade) → surfacing the conflict.
+The original values must remain intact. Moving a stored overpayment into `credit_balance_ils` would change the current statement total because the statement subtracts the full stored payment.
 
 ## F. Read-time attribution repair under review
 
@@ -65,8 +65,8 @@ The production provenance audit found that the imported `Payments 2025` values w
 
 The regression suite covers historical-first attribution, later-year spill only after historical debt is cleared, credit remainder, unchanged final balance, and the unchanged live FD-002 waterfall.
 
-## G. Disposition of PR #273
+## G. Related review
 
-PR #273's report-reader alignment must not be merged separately from the source-boundary correction: the Annual Debt report should consume the same canonical per-year attribution as Delinquent/Dues only after that attribution is corrected. Keep #273 open and unmerged while this replacement change is reviewed; once this change passes the full checks, treat #273 as superseded.
+PR #273 now retains reconciliation tests for live receipts without changing the financial engine. This branch separately proposes a change to how imported payments are attributed. For directed historical collections, only a surplus after historical debt reaches zero enters the ordinary allocation pool. The regression suite checks both an opening credit and an over-collection.
 
 **Implementation status:** review branch only. No production records, schema, migration execution, truth overrides, feature flags, or deployment have been changed.

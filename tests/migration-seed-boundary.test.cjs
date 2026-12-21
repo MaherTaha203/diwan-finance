@@ -147,5 +147,27 @@ ok(eq(hAlloc.historical.remaining, 0) && eq(hAlloc.creditRemaining, 0),
   'PR-308 example: the remaining 200 clears historical debt with no double count');
 assertConservation('H', 'H');
 
+/* 9 — Directed history is paid first. Only the excess can settle annual dues. */
+for (const [id, prior, collected, y25, y26, hist, net] of [
+  ['directed', 0, 100, 0, 0, 200, 600],
+  ['over-collected', 0, 350, 50, 0, 0, 350],
+  ['opening-credit', 550, 0, 200, 50, 0, 150],
+  ['residual-credit', 0, 850, 200, 200, 0, -150],
+]) {
+  DB.members.push({id, member_code:id, name:id, is_active:true,
+    historical_balance_ils:300, historical_payments_ils:prior});
+  for (const year of [2025, 2026])
+    DB.subscriptions.push({member_id:id, year, due_amount_ils:200, paid_amount_ils:0});
+  if (collected) DB.receipts.push({id:'r-'+id, no:'R-'+id, member_id:id, is_deleted:false,
+    fund_type:'donation', movement_type:'historical_debt_collection', receipt_date:'2026-04-10',
+    amount_ils:collected, destination_treasury:'historical_deficit'});
+  DB._alloc = null;
+  const by = FIN.memberDelinquency(id).byYear;
+  ok(eq(by[2025].paid, y25) && eq(by[2026].paid, y26), id + ': only surplus enters annual dues');
+  ok(eq(FIN.memberAllocation(id).historical.remaining, hist) &&
+    eq(FIN.memberStatement(id).finalBalance, net), id + ': exact historical and final balance');
+  assertConservation(id, id);
+}
+
 console.log('\n' + (fail === 0 ? 'ALL PASS' : fail + ' FAILED') + ' · ' + pass + ' checks');
 process.exit(fail === 0 ? 0 : 1);
