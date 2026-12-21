@@ -1954,6 +1954,8 @@ function renderTransferList(){
 /* REPORT-001 · R7e — the internal-transfer voucher as a reusable builder, so the
    hybrid engine VoucherRenderer produces the identical document. */
 window.buildTransferVoucher=function(t){
+  const token=typeof t.verification_token==='string'?t.verification_token:'';
+  const verifyUrl=/^[A-Za-z0-9]{10,64}$/.test(token)?'https://www.diwan-finance.com/verify/'+encodeURIComponent(token):'';
   const row=(k,v)=>'<tr><td style="font-weight:600;white-space:nowrap">'+k+'</td><td>'+v+'</td></tr>';
   return reportHeader('سند تحويل داخلي · Internal Transfer Voucher',{sub:'إعادة توزيع بين الصناديق، لا إيراد ولا مصروف'})
     +'<div class="period">رقم السند: <b class="num">'+esc(t.no)+'</b> · التاريخ: '+fmtDate2(t.transfer_date)+'</div>'
@@ -1965,7 +1967,7 @@ window.buildTransferVoucher=function(t){
     +row('المشغّل',esc(t.created_by||'—'))
     +row('المدير المعتمد',esc(t.approving_director||'—'))
     +'</tbody></table>'
-    +reportDfoot('')
+    +reportDfoot(verifyUrl,'رمز التحقق · Verification')
     +reportFooter({date:fmtDate2(new Date().toISOString())});
 };
 window.prtTransfer=function(id){

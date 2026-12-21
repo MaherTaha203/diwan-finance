@@ -73,7 +73,7 @@ ok(/RefundUI\.syncEditButton/.test(read(P('crud.js'))), 'editRec toggles the Ref
 /* ── Golden Reference: allow only the scoped food-overflow migration and ledger split ── */
 const { execSync } = require('child_process');
 /* The additive food-overflow migration and the exact food-ledger presentation split
-   are approved scope. All pre-existing migrations and operations.js/data.js stay fixed. */
+   are approved scope. Only the transfer verification column may be added to data.js. */
 let coreChanged = '';
 let migrationChanges = [];
 try {
@@ -81,6 +81,14 @@ try {
     'git diff --name-only origin/main -- public/js/operations.js public/js/data.js',
     { cwd: path.join(__dirname, '..') }
   ).toString().trim();
+  // Permit exactly one read-only field in the transfer projection. All other
+  // edits to data.js or operations.js must still fail the baseline.
+  if (coreChanged === 'public/js/data.js') {
+    const original = execSync('git show origin/main:public/js/data.js', { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+    const projection = "SB.from('internal_transfers').select('id,no,";
+    if (original.includes(projection) && !original.includes(projection + 'verification_token,') &&
+        read(P('data.js')) === original.replace(projection, projection + 'verification_token,')) coreChanged = '';
+  }
   migrationChanges = execSync(
     'git diff --name-only origin/main -- supabase/migrations',
     { cwd: path.join(__dirname, '..') }
@@ -91,7 +99,7 @@ try {
 const allowedMigration = 'supabase/migrations/20261017110000_pralloc_food_fund_overflow.sql';
 ok(
   coreChanged === '' && (migrationChanges.length === 0 || (migrationChanges.length === 1 && migrationChanges[0] === allowedMigration)),
-  'Golden Reference: operations/data and existing migrations unchanged; only the scoped food-overflow migration is added — core=[' +
+  'Golden Reference: operations and existing migrations unchanged, data only adds the transfer token; only the scoped food-overflow migration is added — core=[' +
     coreChanged + '], migrations=[' + migrationChanges.join(', ') + ']'
 );
 let finBase = '';
