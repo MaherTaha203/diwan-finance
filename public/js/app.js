@@ -1954,21 +1954,20 @@ function renderTransferList(){
 /* REPORT-001 · R7e — the internal-transfer voucher as a reusable builder, so the
    hybrid engine VoucherRenderer produces the identical document. */
 window.buildTransferVoucher=function(t){
+  const token=typeof t.verification_token==='string'?t.verification_token:'';
+  const verifyUrl=/^[A-Za-z0-9]{10,64}$/.test(token)?'https://www.diwan-finance.com/verify/'+encodeURIComponent(token):'';
   const row=(k,v)=>'<tr><td style="font-weight:600;white-space:nowrap">'+k+'</td><td>'+v+'</td></tr>';
-  return reportHeader('سند تحويل داخلي · Internal Transfer Voucher',{sub:'FD-022…FD-025 — إعادة توزيع بين الصناديق، لا إيراد ولا مصروف'})
+  return reportHeader('سند تحويل داخلي · Internal Transfer Voucher',{sub:'إعادة توزيع بين الصناديق، لا إيراد ولا مصروف'})
     +'<div class="period">رقم السند: <b class="num">'+esc(t.no)+'</b> · التاريخ: '+fmtDate2(t.transfer_date)+'</div>'
     +'<table class="dt" style="max-width:560px;margin:0 auto"><tbody>'
     +row('من صندوق',TR_FUND_AR[t.source_treasury]||esc(t.source_treasury))
     +row('إلى صندوق',TR_FUND_AR[t.destination_treasury]||esc(t.destination_treasury))
-    +row('المبلغ','<span class="num">'+fmt(FIN.amountOf(t))+' ₪</span> ('+esc(t.currency||'ILS')+')')
+    +row('المبلغ',voucherMoney(FIN.amountOf(t))+' ('+esc(t.currency||'ILS')+')')
     +row('سبب التحويل',esc(t.reason||'—'))
     +row('المشغّل',esc(t.created_by||'—'))
     +row('المدير المعتمد',esc(t.approving_director||'—'))
     +'</tbody></table>'
-    +reportDfoot(
-      'https://www.diwan-finance.com/verify/'+esc(t.verification_token||''),
-      'diwan-finance.com/verify<span class="tok">'+esc(t.verification_token||'')+'</span>'
-    )
+    +reportDfoot(verifyUrl,'رمز التحقق · Verification')
     +reportFooter({date:fmtDate2(new Date().toISOString())});
 };
 window.prtTransfer=function(id){

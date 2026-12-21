@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl" id="html-root">
 <head>
+<meta name="referrer" content="no-referrer">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>التحقق من الوثيقة · ديوان آل طه</title>
@@ -325,6 +326,7 @@ const T = {
     fund_donation:   'التبرعات',
     type_rec:        'سند قبض',
     type_pay:        'سند صرف',
+    type_transfer:   'سند تحويل داخلي',
     verified_at:     'تاريخ التحقق:',
     system_tag:      'نظام مالي آمن · ديوان آل طه',
     page_footer:     'ديوان آل طه · الإدارة المالية · جميع الحقوق محفوظة',
@@ -358,6 +360,7 @@ const T = {
     fund_donation:   'Donations',
     type_rec:        'Receipt Voucher',
     type_pay:        'Payment Voucher',
+    type_transfer:   'Internal Transfer Voucher',
     verified_at:     'Verified at:',
     system_tag:      'Secure Financial System · Diwan Al-Taha',
     page_footer:     'Diwan Al-Taha · Financial Management · All Rights Reserved',
@@ -374,38 +377,17 @@ let LAST_RESULT = null;  /* Cache for language re-render */
 /* ═══════════════════════════════════════════
    STEP 1 — URL PARSING
    ─────────────────────────────────────────
-   Input URL:   https://www.diwan-finance.com/verify/XfdpMvcDAQ4Y9S9c
-   pathname:    /verify/XfdpMvcDAQ4Y9S9c
-
-   Steps:
-     window.location.pathname          →  "/verify/XfdpMvcDAQ4Y9S9c"
-     .split('/').filter(Boolean)        →  ["verify", "XfdpMvcDAQ4Y9S9c"]
-     .pop()                             →  "XfdpMvcDAQ4Y9S9c"
-     .replace(/[^A-Za-z0-9]/g, '')      →  "XfdpMvcDAQ4Y9S9c"  (sanitise, case-PRESERVING)
-
-   Tokens are case-sensitive base62 (A-Za-z0-9), 10–64 chars.
-   Receipt/payment NUMBERS (REC-/PAY-) are NEVER used for lookup (anti-enumeration).
-
-   Edge cases handled:
-     /verify/              →  null  (no token)
-     /verify/REC-00005     →  null  (sanitises to "REC00005" = 8 chars < 10 → rejected)
-     /verify/AAAAAAAAAAAA  →  "AAAAAAAAAAAA"  (well-formed but unknown → API → not-found)
+   Only accept a case-sensitive token at the dedicated verification route.
 ═══════════════════════════════════════════ */
 function getDocIdFromPath() {
-  const segments = window.location.pathname.split('/').filter(Boolean);
-  const raw = segments.pop() || '';
-  /* Verification tokens are case-sensitive base62 (A-Za-z0-9), 10-64 chars.
-     Receipt/payment NUMBERS are never used for lookup (anti-enumeration):
-     no uppercasing, no REC-/PAY- pattern. */
-  const clean = raw.replace(/[^A-Za-z0-9]/g, '');
-  if (!clean || !/^[A-Za-z0-9]{10,64}$/.test(clean)) return null;
-  return clean;
+  const match = /^\/verify\/([A-Za-z0-9]{10,64})\/?$/.exec(window.location.pathname);
+  return match ? match[1] : null;
 }
 
 /* ═══════════════════════════════════════════
    STEP 2 — API CALL
    ─────────────────────────────────────────
-   Endpoint:  GET /api/verify?id=XfdpMvcDAQ4Y9S9c
+   Endpoint:  GET /api/verify?id=<token>
    Handler:   api/verify.js  (Vercel serverless function)
    Returns:   { valid: bool, document?: {...}, error?: string }
 
@@ -413,7 +395,7 @@ function getDocIdFromPath() {
      200  →  valid document found
      200  →  valid:false + "Document has been cancelled"
      400  →  missing id param
-     404  →  document not found in receipts OR payments
+     404  →  document not found in receipts, payments or transfers
      500  →  supabase env vars missing / DB error
 ═══════════════════════════════════════════ */
 async function fetchVerification(docId) {
@@ -447,6 +429,7 @@ function voucherTypeLabel(raw, t) {
   const s = raw.toLowerCase();
   if (s.includes('receipt') || s.includes('قبض')) return t.type_rec;
   if (s.includes('payment') || s.includes('صرف')) return t.type_pay;
+  if (s.includes('transfer') || s.includes('تحويل')) return t.type_transfer;
   return raw;
 }
 
@@ -493,9 +476,10 @@ function formatAmount(raw, currency) {
 ═══════════════════════════════════════════ */
 function field(label, value, cls) {
   if (value == null || value === '') return '';
+  const text = String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   return `<div class="field-row">
     <div class="field-label">${label}</div>
-    <div class="field-value${cls ? ' '+cls : ''}">${value}</div>
+    <div class="field-value${cls ? ' '+cls : ''}">${text}</div>
   </div>`;
 }
 function fundBadgeHtml(raw, t) {
@@ -512,7 +496,7 @@ function showLoading(docId) {
   document.getElementById('state-loading').style.display = 'flex';
   document.getElementById('state-result').style.display  = 'none';
   document.getElementById('loading-text').textContent    = t.loading;
-  document.getElementById('loading-id').textContent      = docId || '';
+  document.getElementById('loading-id').textContent      = '';
 }
 
 /* ═══════════════════════════════════════════
@@ -536,14 +520,14 @@ function showResult(apiResult, docId) {
   const elTs     = document.getElementById('verified-ts');
   const elTag    = document.getElementById('system-tag-text');
 
-  /* Show the official receipt/payment number when valid; otherwise the scanned token. */
-  elChip.textContent = (valid && doc && doc.id) ? doc.id : (docId || '');
+  /* Display the verified document number only. Never echo the lookup token. */
+  elChip.textContent = (valid && doc && doc.id) ? doc.id : '';
 
   /* ── Classify state ── */
   let state;
   if (!docId) {
     state = 'no_id';
-  } else if (httpStatus >= 500) {
+  } else if (httpStatus === 429 || httpStatus >= 500) {
     state = 'error';
   } else if (!valid && error && error.toLowerCase().includes('cancel')) {
     state = 'cancelled';
@@ -584,7 +568,7 @@ function showResult(apiResult, docId) {
      Amount, description, fund, preparedBy, approvedBy are intentionally NOT shown. */
   if (state === 'valid' && doc) {
     elFields.innerHTML = [
-      field(t.f_no,   doc.id || docId, 'mono'),
+      field(t.f_no,   doc.id || '', 'mono'),
       field(t.f_type, voucherTypeLabel(doc.type, t)),
       field(t.f_date, formatDate(doc.date)),
     ].join('');
