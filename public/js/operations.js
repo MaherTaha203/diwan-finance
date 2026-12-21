@@ -181,6 +181,28 @@
     try { await recordVoucherVersion(kind, preRow, Object.assign({}, preRow, upd), 'إلغاء · Cancellation', newVer); }
     catch (e) { return fail('E_HISTORY', e.message); }
     try { await logAction('delete', logLabel || `إلغاء سند ${row.no} (نسخة ${newVer})`, tbl, id); } catch (_) {}
+
+    /* P-RECEIPT-ALLOCATION · PR-6 — void the receipt's explicit settlement lines
+       through the single void authority (ReceiptSettlement.cancel → the SECURITY
+       DEFINER RPC). No second cancellation path: the receipt is already cancelled
+       above; this only makes its recorded settlement lines VOID in data, reversing
+       exactly what was recorded. Runs ONLY when the flag is ON and only for a
+       RECEIPT that carries an explicit-settlement marker (manual_allocation — set
+       by the atomic posting RPC). The gate reads the RECEIPT ROW only, never the
+       loaded settlement store, so memberAllocation stays the single settlement
+       reader. A receipt with no active settlement lines is a harmless no-op: the
+       RPC raises settlement_void_none, which is swallowed. Flag OFF ⇒ this block
+       is dead ⇒ byte-identical. A void failure never corrupts balances either: a
+       cancelled (is_deleted) receipt is already excluded from settlement
+       attribution by the read seam, so the money cancellation stands regardless. */
+    if (kind === 'receipt' && row.manual_allocation
+        && typeof window !== 'undefined' && window.RECEIPT_ALLOCATION_ENABLED === true
+        && window.ReceiptSettlement && typeof window.ReceiptSettlement.cancel === 'function') {
+      try {
+        const v = await window.ReceiptSettlement.cancel(id);
+        if (v && v.ok) { try { await logAction('delete', `إبطال أسطر التسوية للسند ${row.no}`, 'allocation_records', id); } catch (_) {} }
+      } catch (_) { /* no active settlement lines / read seam already reverses via is_deleted */ }
+    }
     return { ok: true, data: { version: newVer }, no: row.no };
   }
 
@@ -320,7 +342,7 @@
      FD-009 (IG-012): the member-debt effect of a member-linked refund lives in the
      engine at read time (FIN.memberStatement/memberAllocation) — the refund row
      recreates the member's debt on the refund date; nothing extra is written here. */
-  async function refundReceipt({ originId, amountILS, reason, logLabel } = {}) {
+  async function refundReceipt({ originId, amountILS, reason, logLabel, settlementLineIds } = {}) {
     var RE = (typeof window !== 'undefined' && window.RefundEngine) || (typeof RefundEngine !== 'undefined' ? RefundEngine : null);
     if (!(typeof window !== 'undefined' && window.MODEL2_ALLOCATION_ENABLED)) return fail('E_DISABLED', 'الاسترداد غير مُفعَّل (MODEL2 V2.0)');
     if (!RE) return fail('E_ENGINE', 'محرّك الاسترداد غير متوفّر');
@@ -346,6 +368,30 @@
     const { data, error } = await SB.from('refunds').insert(payload).select().single();   /* dedicated table; payments untouched */
     if (error) return fail('E_WRITE', error.message);
     try { await logAction('add', logLabel || ('استرداد سند ' + (origin.no || originId) + ' · ' + res.row.amount_ils), 'refunds', data && data.id); } catch (_) {}
+
+    /* P-RECEIPT-ALLOCATION · PR-7 — reverse the refunded settlement lines through the
+       single refund-reversal authority (ReceiptSettlement.refund → the SECURITY
+       DEFINER RPC). No second refund authority: the money movement above is the
+       existing (legacy) refund; this only makes the reversed settlement lines
+       inactive so the read seam un-attributes exactly what was refunded. Runs ONLY
+       when the flag is ON and only for an explicit-settlement origin (manual_allocation).
+       A FULL refund reverses ALL lines (null); a PARTIAL refund reverses only the
+       SELECTED lines (settlementLineIds) — no guessing. An origin with no active
+       settlement lines is a harmless no-op (settlement_refund_none, swallowed). Flag
+       OFF ⇒ this block is dead ⇒ byte-identical, and legacy refunds are unchanged. A
+       reversal failure never corrupts totals: memberStatement recreates the debt for
+       every refund regardless. */
+    if (origin.manual_allocation
+        && typeof window !== 'undefined' && window.RECEIPT_ALLOCATION_ENABLED === true
+        && window.ReceiptSettlement && typeof window.ReceiptSettlement.refund === 'function') {
+      const _lines = res.isFull ? null : (Array.isArray(settlementLineIds) && settlementLineIds.length ? settlementLineIds : null);
+      if (res.isFull || _lines) {
+        try {
+          const rr = await window.ReceiptSettlement.refund(originId, _lines);
+          if (rr && rr.ok) { try { await logAction('edit', `عكس أسطر التسوية للاسترداد — السند ${origin.no}`, 'allocation_records', originId); } catch (_) {} }
+        } catch (_) { /* legacy refund money stands; read seam handles attribution */ }
+      }
+    }
     return { ok: true, data, no: payload.no, isFull: res.isFull, remainingAfter: res.remainingAfter };
   }
 
