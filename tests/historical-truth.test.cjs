@@ -44,7 +44,7 @@ DB.historical_subscription_truth = [
 DB._alloc = null;
 const dq = FIN.memberDelinquency('M1');
 ok(dq.byYear[2026].settled === false && dq.byYear[2026].status === 'unpaid' && dq.byYear[2026].authoritative === true,
-  'owner truth (unpaid) OVERRIDES the derived settled status — never replaced by a calculated value');
+  'owner truth (unpaid) is authoritative when the derived result agrees');
 ok(dq.unpaidCount === before.dq.unpaidCount, 'owner truth agrees with the corrected source-boundary status without count drift');
 
 /* 3 · ACCOUNTING PROTECTION: every financial figure is byte-identical */
@@ -65,6 +65,13 @@ DB.historical_subscription_truth = [{ member_id: 'M1', year: 2026, status: 'part
 const dq2 = FIN.memberDelinquency('M1');
 ok(dq2.byYear[2026].status === 'partial' && dq2.byYear[2026].settled === false && dq2.byYear[2026].authoritative === true,
   'status=partial → shown as partial, counted as not settled');
+
+DB.historical_subscription_truth = [{ member_id: 'M1', year: 2026, status: 'paid' }];
+const paid = FIN.memberDelinquency('M1');
+ok(paid.byYear[2026].authoritative && paid.byYear[2026].settled && paid.unpaidCount === before.dq.unpaidCount - 1,
+  'an authoritative paid override still wins over the unpaid calculation');
+ok(paid.byYear[2026].paid === before.dq.byYear[2026].paid && paid.outstanding === before.dq.outstanding,
+  'status overrides change neither the amount paid nor the amount outstanding');
 
 /* 5 · isolation: nothing financial reads the truth table (structural) */
 (() => {

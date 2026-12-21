@@ -228,14 +228,11 @@
       }
       /* fallback (node/tests where OutputMenu isn't loaded): inline buttons that still
          carry the same data-output/data-action hooks. */
-      var copyLbl = lang === 'en' ? 'Copy link' : 'نسخ الرابط';
-      var shareLbl = lang === 'en' ? 'Share' : 'مشاركة';
+      var shareLbl = lang === 'en' ? 'Share PDF file' : 'مشاركة ملف PDF';
       return items.map(function (it) {
         return '<button type="button" class="rpt-out-btn" data-report="' + def.id + '" data-output="' + it.output + '">' +
           '<i class="ti ' + it.icon + '"></i><span>' + it.label + '</span></button>';
       }).join('') +
-        '<button type="button" class="rpt-out-btn" data-report="' + def.id + '" data-action="link">' +
-        '<i class="ti ti-link"></i><span>' + copyLbl + '</span></button>' +
         '<button type="button" class="rpt-out-btn" data-report="' + def.id + '" data-action="share">' +
         '<i class="ti ti-share"></i><span>' + shareLbl + '</span></button>';
     }
