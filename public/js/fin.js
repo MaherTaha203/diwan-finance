@@ -199,12 +199,42 @@ const FIN={
       perYear[y].due=r2(perYear[y].due+due);
       perYear[y].remaining_seed=r2(perYear[y].remaining_seed+Math.max(0,due-paid));
     });
+    /* ═══ P-RECEIPT-ALLOCATION · PR-5 — Consumer Seam (single read authority) ═══
+       memberAllocation is the ONLY reader of recorded settlement attribution
+       (DB.allocation_records, source_kind='receipt_settlement'). Flag-gated and
+       per-receipt-exclusive: a receipt WITH settlement lines is attributed by
+       those lines (and excluded from the legacy pool); legacy receipts keep the
+       oldest-first FD-002 waterfall. Only non-deleted receipts' ACTIVE (non-
+       voided) lines count — cancellation-aware in two ways: a cancelled receipt
+       drops out of _liveIds, AND a line the void authority (PR-6) marked
+       voided_at is skipped regardless. NEUTRAL / byte-identical when the flag is
+       OFF or no settlement rows exist. Does NOT touch totals, finalBalance,
+       FD-002 math, paid_amount_ils, or member_subscriptions. */
+    const _rsOn=(typeof window!=='undefined'&&window.RECEIPT_ALLOCATION_ENABLED===true);
+    /* _explAll: every receipt that carries ANY settlement line (active, voided, or
+       refunded) — an explicit-settlement receipt whose money is described SOLELY by
+       its lines, so it is excluded from the FD-002 pool entirely and its refunds are
+       reversed by un-attributing its lines (PR-7), never by the pool. _explYear/
+       _explHist accumulate only ACTIVE lines' attribution. */
+    const _explAll={}, _explYear={}; let _explHist=0;
+    if(_rsOn){
+      const _liveIds={}; DB.receipts.forEach(r=>{ if(!r.is_deleted&&r.member_id===memberId) _liveIds[r.id]=true; });
+      (DB.allocation_records||[]).forEach(a=>{
+        if(!a||a.source_kind!=='receipt_settlement'||a.member_id!==memberId||!_liveIds[a.source_ref]) return;
+        _explAll[a.source_ref]=true;                 /* explicit-settlement receipt (any line) */
+        if(a.voided_at) return;                       /* PR-6: cancelled receipt ⇒ line voided */
+        if(a.refunded_at) return;                     /* PR-7: refunded ⇒ line reversed (attribution un-done) */
+        const amt=r2(Number(a.amount_allocated||0));
+        if(a.obligation_kind==='due'&&a.year!=null&&perYear[Number(a.year)]) _explYear[Number(a.year)]=r2((_explYear[Number(a.year)]||0)+amt);
+        else if(a.obligation_kind==='historical') _explHist=r2(_explHist+amt);
+      });
+    }
     const q4=DB.receipts.filter(r=>!r.is_deleted&&r.movement_type==='historical_debt_collection'&&r.member_id===memberId)
       .reduce((s,r)=>s+FIN.amountOf(r),0);
     let histSeed=r2(Number(m.historical_balance_ils||0)-Number(m.historical_payments_ils||0)-q4);
     if(histSeed<0){ pool=r2(pool-histSeed); histSeed=0; }          /* over-collected history → pool */
-    const liveFood=DB.receipts.filter(r=>!r.is_deleted&&r.fund_type==='food'&&r.member_id===memberId)
-      .reduce((s,r)=>s+FIN.amountOf(r),0);
+    const liveFood=DB.receipts.filter(r=>!r.is_deleted&&r.fund_type==='food'&&r.member_id===memberId&&!_explAll[r.id])
+      .reduce((s,r)=>s+FIN.amountOf(r),0);   /* PR-5/PR-7: explicitly-settled receipts are attributed by their lines, never pooled */
     const donSettled=Number(FIN.allocateFoodDonations().perMember[memberId]||0);
     /* CA-007 write-offs (IG-008 conformance): a debt write-off resolves the
        receivable exactly like a non-cash credit (enters the FD-002 pool), and a
@@ -214,14 +244,26 @@ const FIN={
     const debtWO=wos.filter(r=>r.movement_type==='debt_write_off').reduce((s,r)=>s+FIN.amountOf(r),0);
     const creditWO=wos.filter(r=>r.movement_type==='credit_write_off').reduce((s,r)=>s+FIN.amountOf(r),0);
     /* FD-009 (IG-012): a member-linked refund takes paid money back — it leaves
-       the credit pool, recreating debt through the same FD-002 waterfall. */
-    const refunded=((typeof DB!=='undefined'&&DB.refunds)||[]).filter(r=>!r.is_deleted&&r.member_id===memberId)
+       the credit pool, recreating debt through the same FD-002 waterfall.
+       PR-7 (allocation-aware): a refund AGAINST an explicit-settlement receipt is
+       reversed by un-attributing its refunded settlement lines (above), so it must
+       NOT also leave the pool — that money was never pooled. Only LEGACY refunds
+       (origin not an explicit receipt) reduce the pool. Flag OFF ⇒ _explAll empty
+       ⇒ every refund counts, byte-identical to today. memberStatement is untouched:
+       its finalBalance still recreates debt for EVERY refund (the correct total). */
+    const refunded=((typeof DB!=='undefined'&&DB.refunds)||[]).filter(r=>!r.is_deleted&&r.member_id===memberId
+        &&!(_rsOn&&r.origin_receipt_id&&_explAll[r.origin_receipt_id]))
       .reduce((s,r)=>s+FIN.amountOf(r),0);
     pool=r2(pool+liveFood+donSettled+debtWO-creditWO-refunded);
-    const obligations=Object.keys(perYear).map(y=>({id:'sub:'+y,kind:'due',year:Number(y),remaining:perYear[y].remaining_seed,createdAt:y+'-01-01'}));
-    if(histSeed>0) obligations.push({id:'hist',kind:'historical',remaining:histSeed,createdAt:'2000-01-01'});
+    /* PR-5 — apply explicit settlement FIRST: pre-seed per-year allocated + hist,
+       and let the legacy pool cover only the RESIDUAL obligation. Neutral when OFF
+       (all explicit values are 0 ⇒ byte-identical to the legacy computation). */
+    Object.keys(perYear).forEach(y=>{ perYear[y].allocated=r2(_explYear[y]||0); });
+    const obligations=Object.keys(perYear).map(y=>({id:'sub:'+y,kind:'due',year:Number(y),remaining:Math.max(r2(perYear[y].remaining_seed-(perYear[y].allocated||0)),0),createdAt:y+'-01-01'}));
+    const _histResidual=Math.max(r2(histSeed-_explHist),0);
+    if(_histResidual>0) obligations.push({id:'hist',kind:'historical',remaining:_histResidual,createdAt:'2000-01-01'});
     const eng=(typeof window!=='undefined'&&window.MODEL2Allocation)||null;
-    let creditRemaining=pool, histAllocated=0;
+    let creditRemaining=pool, histAllocated=r2(_explHist);
     if(eng&&pool>0&&obligations.length){
       const res=eng.computeAllocation({currentYear:new Date().getFullYear(),amount:pool,obligations});
       res.allocations.forEach(a=>{
@@ -320,6 +362,13 @@ const FIN={
       if(td&&dt>td) return false;
       return true;
     };
+    /* Historical settlement is a debit from the food fund. Build attribution
+       once, independently of the selected ledger filter, so the debit remains
+       visible in the all-movements and debit-only views without duplicating
+       the receipt credit. */
+    const _histByNo = fund==='food' && typeof window!=='undefined' && window.FIN2
+      && typeof window.FIN2.settlementHistoricalByReceipt==='function'
+      ? window.FIN2.settlementHistoricalByReceipt() : {};
     if(!typeFilter||typeFilter==='cr'){
       /* Domain 1 — label the two new Diwan events; legacy receipts unchanged (byte-identical). */
       const _dtag=mt=>mt==='diwan_operational_income'?'إيراد تشغيلي · ':mt==='diwan_cash_donation'?'تبرع نقدي · ':'';
@@ -329,6 +378,15 @@ const FIN={
     if(!typeFilter||typeFilter==='dr'){
       DB.payments.filter(p=>!p.is_deleted&&p.fund_type===fund&&inRange(p.payment_date))
         .forEach(p=>rows.push({date:p.payment_date,name:p.beneficiary_name||gmn(p.member_id),desc:L.expense(p.expense_type),cr:0,dr:FIN.amountOf(p),type:'dr',id:p.id,no:p.no}));
+      if(fund==='food'){
+        DB.receipts.filter(r=>!r.is_deleted&&r.fund_type==='food'&&inRange(r.receipt_date))
+          .forEach(r=>{
+            const hist=FIN._r2(Number(_histByNo[r.no]||0));
+            if(hist>0.005) rows.push({date:r.receipt_date,name:r.payer_name||gmn(r.member_id),
+              desc:'تخصيص للعجز التاريخي من صندوق الغداء',cr:0,dr:hist,type:'dr',id:r.id+':historical-deficit',no:r.no,
+              note:'تخصيص محاسبي من قيمة سند القبض — لا يُعد قبضًا إضافيًا'});
+          });
+      }
     }
     if(!typeFilter||typeFilter==='don'){
       /* ق5 — a member donation that settles his debt is named for what it is:
@@ -574,9 +632,27 @@ const FIN={
     const r2=FIN._r2;
     const all=DB.members.filter(m=>m.is_active!==false).map(m=>{
       const st=FIN.memberStatement(m.id);
+      const subs=(DB.subscriptions||[]).filter(s=>s.member_id===m.id);
+      /* ═══ P-DEBT-REPORT-ALIGNMENT-001 — per-year "paid" reader alignment ═══
+         POST-LAUNCH receipt members (NO stored subscription seed) read the SAME
+         certified live allocation every other surface already shows — FIN.member
+         Delinquency().byYear[y].paid, the FD-002 attribution of live receipts — so
+         Annual Debt agrees with Delinquent / Dues / Dashboard / Member Statement
+         for live receipts. MIGRATION members (ANY stored paid_amount_ils) are
+         FROZEN: they keep the stored per-year figure byte-identical (owner
+         constitutional decision — the historical migration dataset is never
+         reinterpreted). READ-ONLY presentation alignment: it consults the existing
+         certified accessor and changes no engine, allocation, statement, stored
+         value, or finalBalance (`current` below still comes from memberStatement). */
+      const _storedPaidAll=subs.reduce((a,x)=>a+Number(x.paid_amount_ils||0),0);
+      const _liveByYear=(_storedPaidAll===0 && typeof FIN.memberDelinquency==='function')
+        ? ((FIN.memberDelinquency(m.id)||{}).byYear||{}) : null;
       let selSub=0,selPaid=0;
-      (DB.subscriptions||[]).filter(s=>s.member_id===m.id).forEach(s=>{
-        if(!years||years.has(Number(s.year))){ selSub+=Number(s.due_amount_ils||0); selPaid+=Number(s.paid_amount_ils||0); }
+      subs.forEach(s=>{
+        if(!years||years.has(Number(s.year))){
+          selSub+=Number(s.due_amount_ils||0);
+          selPaid+= _liveByYear ? Number((_liveByYear[Number(s.year)]||{}).paid||0) : Number(s.paid_amount_ils||0);
+        }
       });
       const debtSettled=Number(st.debtSettled||0);
       const writtenOff=Number(st.debtWrittenOff||0);

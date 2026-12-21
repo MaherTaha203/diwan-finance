@@ -63,6 +63,31 @@ window.saveRec=async function(print=false){
   /* P0 — year-end lock also restricts CREATE (mirrors the edit/cancel guards). */
   if(voucherLocked(date)){ toast('🔒 السنة المالية مقفلة — لا يمكن إنشاء سند بتاريخ ضمن سنة مقفلة','err'); return; }
 
+  /* P-RECEIPT-ALLOCATION · PR-4 — the settlement posting-path gate. It applies to
+     FOOD receipts ONLY: postFromForm posts every line into the FOOD treasury
+     (destination_treasury:'food'), so a Diwan or Donation receipt must NEVER enter
+     it — those keep the legacy voucher-creation path (createVoucher, below), the
+     sole path that carries their correct fund / movement_type (diwan_operational_income,
+     diwan_cash_donation, donation_*). When the flag is ON and fund==='food',
+     settlement is the only path (RETURN, no dual write); for every other fund this
+     is a no-op and the legacy flow below runs byte-identical (as when the flag is OFF). */
+  if(window.ReceiptSettlement && window.ReceiptSettlement.enabled() && fund==='food'){
+    let _pt=document.getElementById('rec-payer-type').value;
+    return window.ReceiptSettlement.postFromForm({
+      fund, payerType:_pt,
+      memberId:document.getElementById('rec-member')?.value||null,
+      payerName: _pt==='member'?gmn(document.getElementById('rec-member')?.value):(document.getElementById('rec-payer-name')?.value||''),
+      currency:document.getElementById('rec-currency').value,
+      amount:parseFloat(document.getElementById('rec-amount')?.value)||0,
+      amountILS:getILS('rec'), rate:getRate('rec'),
+      date, method:document.getElementById('rec-method').value||'cash',
+      notes:document.getElementById('rec-notes').value, print,
+      /* F-3 — the accountant's explicit Historical-Deficit decision (0 unless ticked).
+         The decision function alone deducts/bounds it; the UI only forwards it. */
+      deficitAmount:(window.getRecDeficitAmount?window.getRecDeficitAmount():0)
+    });
+  }
+
   let payerName='';
   if(payerType==='member') payerName=gmn(memberId);
   else if(payerType==='contact') payerName=DB.contacts.find(c=>c.id===contactId)?.name||'';
@@ -709,6 +734,9 @@ window.editRec=function(id){
   }
 
   window._voucherOwnBanner('rec',r,'receipt');
+  /* P-RECEIPT-ALLOCATION · PR-7A — show the Refund action only for refund-eligible
+     receipts (UI-only; RefundUI decides eligibility; inert when the flag is OFF). */
+  try{ if(window.RefundUI&&window.RefundUI.syncEditButton) window.RefundUI.syncEditButton(r); }catch(_){}
   window.openM('edit-rec');
 };
 /* AUTH-003 — ownership-scoped edit gate (mirrors RLS + the DB ownership trigger):

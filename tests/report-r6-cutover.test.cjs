@@ -25,7 +25,7 @@ const model = buildMemberStatementModel({
 
 const c = ScreenRenderer.compose(model, { lang: 'ar' });
 ok(c && !c.error, 'screen compose() succeeds');
-ok(/rpt-doc/.test(c.html) && /عضو تجريبي/.test(c.html) && c.html.includes('1,200 ₪'), 'screen html carries the rendered statement');
+ok(/rpt-doc/.test(c.html) && /عضو تجريبي/.test(c.html) && c.html.includes('<bdi dir="ltr">1,200</bdi><span'), 'screen html carries the rendered statement');
 ok(/@font-face/.test(c.css) && /rpt-toolbar/.test(c.css), 'screen css carries tokens + the output-toolbar rules');
 
 const r = Report.render(model, 'screen');
