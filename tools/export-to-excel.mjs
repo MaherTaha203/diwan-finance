@@ -25,6 +25,7 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -116,7 +117,7 @@ function buildReportSheet(title, subtitle, columns, rows, totalKeys = []) {
       }
     }
   }
-  ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: headerRowIdx, c: 0 }, e: { r: headerRowIdx, c: columns.length - 1 } }) };
+  ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: headerRowIdx, c: 0 }, e: { r: headerRowIdx + rows.length, c: columns.length - 1 } }) };
   ws['!freeze'] = { xSplit: 0, ySplit: headerRowIdx + 1, topLeftCell: XLSX.utils.encode_cell({ r: headerRowIdx + 1, c: 0 }), activePane: 'bottomLeft', state: 'frozen' };
   return ws;
 }
@@ -198,43 +199,61 @@ function discoverTables(baseUrl, key) {
   let doc;
   try { doc = JSON.parse(body); } catch { throw new Error('Could not parse PostgREST root (OpenAPI). Is the host reachable and the key valid?'); }
   const defs = doc.definitions || (doc.components && doc.components.schemas) || {};
-  // PostgREST lists tables and views; exclude obvious RPC artefacts (none in definitions).
-  return Object.keys(defs).sort((a, b) => a.localeCompare(b));
+  if (!Object.keys(defs).length) throw new Error('No table definitions available');
+  return defs;
 }
 
-/* ── fetch all rows of a table, paginated via Range ────────────────────────── */
-function fetchTable(baseUrl, key, table, page) {
-  const rows = [];
-  let offset = 0, total = null;
-  for (;;) {
-    const to = offset + page - 1;
-    const hdrFile = path.join(ROOT, '.tmp-range-hdr');
-    const url = `${baseUrl}/rest/v1/${encodeURIComponent(table)}?select=*`;
-    const body = curl(url, {
-      headers: { ...apiHeaders(key), Range: `${offset}-${to}`, 'Range-Unit': 'items', Prefer: 'count=exact' },
-      dumpHeadersTo: hdrFile,
-    });
-    // content-range: e.g. "0-999/5231"
-    let batch;
-    try { batch = JSON.parse(body); } catch { throw new Error(`Table ${table}: non-JSON response: ${body.slice(0, 200)}`); }
-    if (!Array.isArray(batch)) {
-      // PostgREST error object (RLS denial, missing table, etc.)
-      const msg = (batch && (batch.message || batch.hint || batch.code)) || JSON.stringify(batch).slice(0, 200);
-      throw new Error(`Table ${table}: ${msg}`);
-    }
-    if (total === null && fs.existsSync(hdrFile)) {
+// PostgREST annotates every primary-key column in the OpenAPI description.
+// A view without a key is safe only if one response contains the entire result.
+function primaryKey(definition) {
+  return Object.entries(definition?.properties || {})
+    .filter(([, field]) => /<pk\s*\/>/i.test(field.description || ''))
+    .map(([column]) => column);
+}
+
+function fetchTable(baseUrl, key, table, page, columns, request = curl) {
+  const rows = [], seen = new Set();
+  const endpoint = new URL(baseUrl + '/rest/v1/' + encodeURIComponent(table));
+  endpoint.searchParams.set('select', '*');
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(table) || columns.some(c => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(c)))
+    throw new Error('Unsupported table or order identifier');
+  if (columns.length) endpoint.searchParams.set('order', columns.map(c => c + '.asc').join(','));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'diwan-range-'));
+  const hdrFile = path.join(tmp, 'headers');
+  let total;
+  try {
+    do {
+      const start = rows.length;
+      const body = request(endpoint.href, {
+        headers: { ...apiHeaders(key), Range: start + '-' + (start + page - 1), 'Range-Unit': 'items', Prefer: 'count=exact' },
+        dumpHeadersTo: hdrFile
+      });
+      let batch;
+      try { batch = JSON.parse(body); } catch { throw new Error('Invalid response for ' + table); }
+      if (!Array.isArray(batch)) throw new Error('Cannot read ' + table);
       const h = fs.readFileSync(hdrFile, 'utf8');
-      const m = h.match(/content-range:\s*\d+-\d+\/(\d+|\*)/i);
-      if (m && m[1] !== '*') total = parseInt(m[1], 10);
-    }
-    try { fs.unlinkSync(hdrFile); } catch {}
-    rows.push(...batch);
-    if (!batch.length || (total === null && batch.length < page)) break;
-    offset += batch.length;
-    if (total !== null && offset >= total) break;
-    if (rows.length >= ROW_SAFETY_CAP) { throw new Error(`Table ${table} reached the row limit before completion`); }
+      fs.unlinkSync(hdrFile);
+      const range = h.match(/^content-range:\s*(?:(\d+)-(\d+)|\*)\/(\d+)\s*$/im);
+      if (!range || (batch.length && (+range[1] !== start || +range[2] !== start + batch.length - 1)))
+        throw new Error('Unverified page range for ' + table);
+      if (total === undefined) total = Number(range[3]);
+      if (total !== Number(range[3]) || start + batch.length > total || (!batch.length && total > start))
+        throw new Error('Row count changed for ' + table);
+      if (total > ROW_SAFETY_CAP) throw new Error('Row limit exceeded for ' + table);
+      if (!columns.length && total > batch.length) throw new Error('No primary key for paginated export of ' + table);
+      if (columns.length) for (const row of batch) {
+        const values = columns.map(column => row[column]);
+        const identity = JSON.stringify(values);
+        if (values.some(value => value == null) || seen.has(identity))
+          throw new Error('Missing or repeated primary key in ' + table);
+        seen.add(identity);
+      }
+      rows.push(...batch);
+    } while (rows.length < total);
+    return { rows, total };
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
-  return { rows, total: total ?? rows.length };
 }
 
 /* ── normalize a value for a spreadsheet cell ──────────────────────────────── */
@@ -296,7 +315,7 @@ function buildTableSheet(table, rows) {
   }
 
   // autofilter + frozen header
-  ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: 0, c: nCols - 1 } }) };
+  ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length, c: nCols - 1 } }) };
   ws['!freeze'] = { xSplit: 0, ySplit: 1, topLeftCell: 'A2', activePane: 'bottomLeft', state: 'frozen' };
   return ws;
 }
@@ -328,7 +347,7 @@ function buildIndexSheet(meta, summary) {
       else if (R >= 4) { cell.s.border = border; if (R % 2 === 0) cell.s.fill = { fgColor: { rgb: BG } }; }
     }
   }
-  ws['!autofilter'] = { ref: 'A4:D4' };
+  ws['!autofilter'] = { ref: 'A4:D' + (4 + summary.length) };
   ws['!freeze'] = { xSplit: 0, ySplit: 4, topLeftCell: 'A5', activePane: 'bottomLeft', state: 'frozen' };
   return ws;
 }
@@ -452,8 +471,8 @@ function main() {
   console.log(`→ project: ${ref}  |  key: ${usingServiceRole ? 'service_role (full)' : 'anon (RLS-limited)'}`);
   if (!usingServiceRole) console.warn('  ⚠ anon key: rows may be incomplete due to RLS. service_role recommended for a full export.');
 
-  let tables = args.tables;
-  if (!tables) { console.log('→ discovering exposed tables…'); tables = discoverTables(baseUrl, key); }
+  const schemas = discoverTables(baseUrl, key);
+  const tables = args.tables || Object.keys(schemas).sort((a, b) => a.localeCompare(b));
   console.log(`→ ${tables.length} table(s): ${tables.join(', ')}`);
 
   const used = new Set();
@@ -467,7 +486,7 @@ function main() {
   for (const t of tables) {
     process.stdout.write(`  • ${t} … `);
     try {
-      const { rows, total } = fetchTable(baseUrl, key, t, args.page);
+      const { rows, total } = fetchTable(baseUrl, key, t, args.page, primaryKey(schemas[t]));
       const cols = columnsOf(rows).length;
       XLSX.utils.book_append_sheet(wb, buildTableSheet(t, rows), safeSheetName(t, used));
       summary.push({ table: t, rows: rows.length, cols, status: rows.length === total ? 'ok' : `${rows.length}/${total}` });
@@ -494,4 +513,5 @@ function main() {
   if (failed.length) console.log(`  ⚠ ${failed.length} table(s) skipped — see the فهرس sheet.`);
 }
 
-main();
+export { primaryKey, fetchTable, buildReportSheet };
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
