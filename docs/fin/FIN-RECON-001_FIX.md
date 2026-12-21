@@ -1,3 +1,11 @@
+# Annual debt reconciliation checks
+
+This branch retains the regression coverage for live payments. The current report already uses the per-year accessor for members without stored migration payments. Members with imported payments continue to use the stored figures. Reinterpreting those amounts is a separate proposal in #313. This change leaves the accounting engine, stored records and production configuration intact.
+
+## Original design record
+
+The following describes the earlier proposal, including its broader scope. It does not describe changes to the current engine.
+
 # FIN-RECON-001 — Fix: Annual Debt report consumes the certified per-year truth
 
 Companion to `FIN-RECON-001_FORENSIC.md`. Implements the approved minimal repair.

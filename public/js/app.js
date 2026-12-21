@@ -1955,17 +1955,17 @@ function renderTransferList(){
    hybrid engine VoucherRenderer produces the identical document. */
 window.buildTransferVoucher=function(t){
   const row=(k,v)=>'<tr><td style="font-weight:600;white-space:nowrap">'+k+'</td><td>'+v+'</td></tr>';
-  return reportHeader('سند تحويل داخلي · Internal Transfer Voucher',{sub:'FD-022…FD-025 — إعادة توزيع بين الصناديق، لا إيراد ولا مصروف'})
+  return reportHeader('سند تحويل داخلي · Internal Transfer Voucher',{sub:'إعادة توزيع بين الصناديق، لا إيراد ولا مصروف'})
     +'<div class="period">رقم السند: <b class="num">'+esc(t.no)+'</b> · التاريخ: '+fmtDate2(t.transfer_date)+'</div>'
     +'<table class="dt" style="max-width:560px;margin:0 auto"><tbody>'
     +row('من صندوق',TR_FUND_AR[t.source_treasury]||esc(t.source_treasury))
     +row('إلى صندوق',TR_FUND_AR[t.destination_treasury]||esc(t.destination_treasury))
-    +row('المبلغ','<span class="num">'+fmt(FIN.amountOf(t))+' ₪</span> ('+esc(t.currency||'ILS')+')')
+    +row('المبلغ',voucherMoney(FIN.amountOf(t))+' ('+esc(t.currency||'ILS')+')')
     +row('سبب التحويل',esc(t.reason||'—'))
     +row('المشغّل',esc(t.created_by||'—'))
     +row('المدير المعتمد',esc(t.approving_director||'—'))
     +'</tbody></table>'
-    +reportDfoot('https://www.diwan-finance.com','diwan-finance.com')
+    +reportDfoot('')
     +reportFooter({date:fmtDate2(new Date().toISOString())});
 };
 window.prtTransfer=function(id){
@@ -2044,6 +2044,11 @@ async function init(){
   window.__SB_URL='https://ralifvemgapmsgrjgazh.supabase.co';
   window.__SB_ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJhbGlmdmVtZ2FwbXNncmpnYXpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg5NDU5MjQsImV4cCI6MjA5NDUyMTkyNH0.uw2wupGY89h3lnkgDBka5w8eYWaeITgDOoHbwzz15J4';
   SB=createClient(window.__SB_URL,window.__SB_ANON);
+  /* Expose the Supabase client on window so IIFE modules (receipt-settlement.js)
+     that resolve globals via `root.SB` reach the SAME client the app uses; legacy
+     code keeps the lexical `SB`. Without this the settlement RPC path fails with
+     `no_sb`. Mirrors report-handoff.js exposing window.FIN / window.DB. */
+  window.SB=SB;
   document.getElementById('app').style.display='none';
   await checkSession();
 }
