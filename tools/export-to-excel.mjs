@@ -173,14 +173,18 @@ const CA_BUNDLE = '/root/.ccr/ca-bundle.crt';
 function curl(url, { headers = {}, dumpHeadersTo = null } = {}) {
   const args = ['-sS', '--max-time', '120', '--retry', '3', '--retry-delay', '2'];
   if (fs.existsSync(CA_BUNDLE)) args.push('--cacert', CA_BUNDLE);
-  for (const [k, v] of Object.entries(headers)) args.push('-H', `${k}: ${v}`);
+  // Keep authorization values out of command arguments and exception messages.
+  const input = Object.entries(headers).map(([k, v]) => {
+    if (/[\r\n]/.test(k + v)) throw new Error('Invalid header');
+    return `${k}: ${v}\n`;
+  }).join('');
+  args.push('--header', '@-');
   if (dumpHeadersTo) args.push('-D', dumpHeadersTo);
-  args.push(url);
+  args.push('--', url);
   try {
-    return execFileSync('curl', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+    return execFileSync('curl', args, { input, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   } catch (e) {
-    const stderr = (e.stderr || '').toString();
-    throw new Error(`curl failed for ${url}\n${stderr || e.message}`);
+    throw new Error(`Export request failed (curl status ${e.status ?? 'unavailable'})`);
   }
 }
 
@@ -225,10 +229,10 @@ function fetchTable(baseUrl, key, table, page) {
     }
     try { fs.unlinkSync(hdrFile); } catch {}
     rows.push(...batch);
-    if (batch.length < page) break;                 // last page
-    offset += page;
+    if (!batch.length || (total === null && batch.length < page)) break;
+    offset += batch.length;
     if (total !== null && offset >= total) break;
-    if (rows.length >= ROW_SAFETY_CAP) { console.warn(`  ⚠ ${table}: hit safety cap ${ROW_SAFETY_CAP}; stopping.`); break; }
+    if (rows.length >= ROW_SAFETY_CAP) { throw new Error(`Table ${table} reached the row limit before completion`); }
   }
   return { rows, total: total ?? rows.length };
 }
@@ -339,7 +343,7 @@ function safeSheetName(name, used) {
 }
 
 /* ── self-test: offline synthetic workbook (no network) ────────────────────── */
-function selfTest() {
+function selfTest(destination) {
   const outDir = path.join(ROOT, 'exports');
   fs.mkdirSync(outDir, { recursive: true });
   const rows = [
@@ -352,7 +356,7 @@ function selfTest() {
   XLSX.utils.book_append_sheet(wb, buildIndexSheet({ when: new Date().toISOString(), ref: 'self-test' },
     [{ table: 'members', rows: rows.length, cols: columnsOf(rows).length, status: 'ok' }]), safeSheetName('فهرس', used));
   XLSX.utils.book_append_sheet(wb, buildTableSheet('members', rows), safeSheetName('members', used));
-  const out = path.join(outDir, 'self-test.xlsx');
+  const out = destination ? path.resolve(destination) : path.join(outDir, 'self-test.xlsx');
   XLSX.writeFile(wb, out);
   const stat = fs.statSync(out);
   const back = XLSX.readFile(out);
@@ -431,17 +435,18 @@ function buildFromDir(dir, outArg, computedDir) {
 
 /* ── main ──────────────────────────────────────────────────────────────────── */
 function main() {
-  loadEnv();
   const args = parseArgs(process.argv.slice(2));
-  if (args.selfTest) return selfTest();
+  if (args.selfTest) return selfTest(args.out);
   if (args.fromDir) return void buildFromDir(args.fromDir, args.out, args.computed);
 
+  loadEnv();
   const baseUrl = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
   if (!baseUrl || !key) {
     console.error('✗ Missing SUPABASE_URL or a key (SUPABASE_SERVICE_ROLE_KEY / SUPABASE_ANON_KEY) in .env');
     process.exit(2);
   }
+  if (new URL(baseUrl).protocol !== 'https:') throw new Error('The export endpoint must use HTTPS');
   const usingServiceRole = !!process.env.SUPABASE_SERVICE_ROLE_KEY;
   const ref = (baseUrl.match(/https?:\/\/([^.]+)\./) || [])[1] || baseUrl;
   console.log(`→ project: ${ref}  |  key: ${usingServiceRole ? 'service_role (full)' : 'anon (RLS-limited)'}`);
@@ -485,6 +490,7 @@ function main() {
   console.log(`\n✓ wrote ${out}`);
   console.log(`  tables: ${summary.length} | rows total: ${totalRows}`);
   const failed = summary.filter(s => s.status.startsWith('خطأ'));
+  if (summary.some(item => item.status !== 'ok')) process.exitCode = 1;
   if (failed.length) console.log(`  ⚠ ${failed.length} table(s) skipped — see the فهرس sheet.`);
 }
 

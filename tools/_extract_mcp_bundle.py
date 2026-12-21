@@ -36,6 +36,11 @@ def main():
         raise SystemExit('bundle is not an object of {table: rows[]}')
 
     for table, data in obj.items():
+        if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', table):
+            raise SystemExit('invalid table identifier')
+        if data is not None and not isinstance(data, list):
+            raise SystemExit('table data must be an array')
+    for table, data in obj.items():
         if data is None:
             data = []
         with open(os.path.join(outdir, f'{table}.json'), 'w', encoding='utf-8') as fh:
