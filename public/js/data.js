@@ -77,11 +77,6 @@ async function loadAllData(){
       /* Historical Subscription Truth (Owner-approved workbook, 2026-07-25) —
          presentation authority for year status; never enters any balance. */
       SB.from('historical_subscription_truth').select('id,member_id,year,status,source,approved_by,approved_at'),
-      /* TRUTH-001 (Phase 1) — additive, tolerant reads of the new canonical-status
-         foundations. Both are EMPTY on creation and UNREAD by any report today
-         (Repository is unconsumed until the Phase-5 flag cutover); they contribute
-         nothing now. Parallel with the rest, so no login-path latency change. A
-         missing table (migration not yet applied) resolves to [] via `||[]`. */
       SB.from('import_batches').select('id,import_source,content_hash,checksum,row_count,imported_by,imported_at,notes'),
       SB.from('current_subscription_status').select('id,member_id,year,status,source,provenance,updated_at'),
     ]);
@@ -89,7 +84,16 @@ async function loadAllData(){
     DB.contacts=r4.data||[];DB.annual=r5.data||[];DB.audit=r6.data||[];DB.subscriptions=r7.data||[];DB._alloc=null;
     DB.refunds=r8.data||[];DB.member_write_offs=r9.data||[];DB.internal_transfers=r10.data||[];DB.fiscal_snapshots=r11.data||[];
     DB.historical_subscription_truth=r12.data||[];
-    DB.import_batches=(r13&&r13.data)||[];DB.current_subscription_status=(r14&&r14.data)||[]; /* TRUTH-001 P1 — empty & unread today */
+    DB.import_batches=(r13&&r13.data)||[];
+    DB.current_subscription_status=(r14&&r14.data)||[];
+    /* P-RECEIPT-ALLOCATION · PR-5 — load recorded settlement attribution ONLY when
+       the feature flag is ON. Consumed solely by FIN.memberAllocation (single reader).
+       When OFF: no query is issued and DB.allocation_records stays [] ⇒ the login
+       path and every balance are byte-identical to today. */
+    DB.allocation_records=[];
+    if(typeof window!=='undefined' && window.RECEIPT_ALLOCATION_ENABLED===true){
+      try{ const _ar=await SB.from('allocation_records').select('id,source_ref,source_kind,member_id,obligation_kind,year,amount_allocated,voided_at,refunded_at').eq('source_kind','receipt_settlement'); DB.allocation_records=(_ar&&_ar.data)||[]; }catch(_){/* tolerant */}
+    }
     DB._loaded=true;   /* P0 — mark a successful load so read-only panels can tell "not loaded yet" from a genuine zero */
 }
 async function loadAll(){

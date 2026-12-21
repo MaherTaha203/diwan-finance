@@ -253,6 +253,9 @@
       { key: isFood ? T('رصيد صندوق الغداء الحالي', 'Current Food Fund balance') : T('الرصيد الحالي', 'Current balance'),
         value: Number(f.curBal != null ? f.curBal : v.closing || 0), format: 'money' }
     ];
+    if (!isFood && v.rows && v.rows.some(function(r){return r.type==='open' && r.openingAmount!=null;})) {
+      summary.unshift({ key: T('الرصيد الافتتاحي / المرحل', 'Opening / carried balance'), value: Number(v.opening || 0), format: 'money' });
+    }
     if (isFood) {
       summary.push({ key: T('العجز التاريخي المتبقي', 'Remaining historical deficit'), value: Number(f.deficitRemaining || 0), format: 'money', tone: 'neg' });
       summary.push({ key: T('الاحتياطي + تسوية الذمم', 'Reserve + debt settlement'), value: Number(f.reservePlusDebt || 0), format: 'money' });
@@ -276,12 +279,29 @@
     };
   }
 
+  /* FIN-OPEN: statement-only projection; never mutate the engine or its rows. */
+  function diwanOpeningView(view, from, to, FIN) {
+    var date='2026-01-01', amount=Number(root.DIWAN_OPENING || 0);
+    if ((to && to<date) || !Number.isFinite(amount)) return view;
+    var start=from && from>date ? from : date;
+    if (from && from>date) {
+      amount+=FIN.fundLedger('diwan',date,from,'').filter(function(r){return r.date<from;}).reduce(function(n,r){return n+Number(r.cr||0)-Number(r.dr||0);},0);
+    }
+    amount=Math.round(amount*100)/100;
+    var rows=[], added=false;
+    function add(){rows.push({date:start,desc:start===date?'رصيد افتتاحي مستلم من اللجنة السابقة':'رصيد مرحل من الفترة السابقة',type:'open',openingAmount:amount,cr:0,dr:0,run:amount+(rows.length?Number(rows[rows.length-1].run||0):0)});added=true;}
+    (view.rows||[]).forEach(function(r){if(!added && r.date>=start)add();rows.push(Object.assign({},r,{run:Number(r.run||0)+(added?amount:0)}));});
+    if(!added)add();
+    return Object.assign({},view,{rows:rows,opening:amount,closing:Number(view.closing||0)+amount});
+  }
+
   /* Runtime gatherer for the fund statement (reads FIN/FinContract globals). */
   function fundStatementRuntime(fund, from, to, type) {
     if (typeof root.FIN === 'undefined' || !root.FIN.fundLedgerView) return null;
     var FIN = root.FIN, FC = root.FinContract || {};
     var arch = (!type && FIN.closedYearLedgerSnapshot) ? FIN.closedYearLedgerSnapshot(fund, from, to) : null;
     var view = arch || FIN.fundLedgerView(fund, from, to, type || '');
+    if (fund === 'diwan' && !arch) view = diwanOpeningView(view, from, to, FIN);
     var figures = { curBal: (fund === 'food' && FC.foodBalance) ? FC.foodBalance() : view.closing };
     if (fund === 'food') {
       figures.deficitRemaining = FC.foodDeficitRemaining ? FC.foodDeficitRemaining() : 0;
@@ -734,6 +754,33 @@
     if (typeof root.FIN === 'undefined' || !root.FIN.memberStatementView) return null;
     var FIN = root.FIN;
     var view = FIN.memberStatementView(memberId, from, to);
+    /* ── P-DEFICIT-SPLIT — statement view of the accountant's Historical-Deficit slice ──
+       When a Food receipt carries an active "historical" settlement line, show that slice
+       as its OWN ledger row (تسوية عجز تاريخي) instead of hiding it inside the food
+       contribution — so the statement expresses the same Food/Deficit separation the
+       treasury engine applies. The slice values come from FIN2 (the single treasury
+       reader of allocation_records); this gatherer NEVER reads allocation_records itself.
+       Presentation only: each split preserves the row's amount and running balance, so
+       finalBalance and every total are byte-identical. */
+    try {
+      var _histByNo = (root.FIN2 && typeof root.FIN2.settlementHistoricalByReceipt === 'function')
+        ? root.FIN2.settlementHistoricalByReceipt(memberId) : null;
+      if (_histByNo && Object.keys(_histByNo).length && Array.isArray(view.moves)) {
+        var _r2 = function (n) { return Math.round((Number(n) || 0) * 100) / 100; };
+        var _moves = [];
+        view.moves.forEach(function (m) {
+          var hs = (m && m.no && m.no !== '—') ? Number(_histByNo[m.no] || 0) : 0;
+          var cr = Number(m.cr || 0), bal = Number(m.bal || 0);
+          if (hs > 0.005 && hs <= cr + 0.005) {
+            var food = _r2(cr - hs);
+            if (food > 0.005) _moves.push(Object.assign({}, m, { cr: food, bal: _r2(bal + hs) }));
+            _moves.push(Object.assign({}, m, { no: '—', cr: _r2(hs), bal: _r2(bal),
+              desc: 'تسوية عجز تاريخي · Historical Deficit Settlement' }));
+          } else { _moves.push(m); }
+        });
+        view = Object.assign({}, view, { moves: _moves });
+      }
+    } catch (e) { /* presentation-only; fall back to the unsplit view */ }
     var member = (view.statement && view.statement.member) || (root.gm ? root.gm(memberId) : {}) || {};
     var dons = FIN.memberDonations ? FIN.memberDonations(memberId, from, to) : [];
     var alloc = FIN.allocateFoodDonations ? FIN.allocateFoodDonations() : { perReceipt: {} };

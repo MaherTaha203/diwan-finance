@@ -58,6 +58,15 @@ window.openRec=function(fund='food'){
   const funSel=document.getElementById('rec-fund');
   if(funSel){funSel.value=fund;window.onRecFundChange();}
   document.getElementById('rec-date').value=today();
+  /* P-RECEIPT-ALLOCATION · PR-4 — mount the Settlement Editor ONLY when the flag is
+     ON AND this is a FOOD receipt. The settlement path is food-only (see saveRec);
+     Diwan/Donation receipts use the legacy path and must not show a food settlement
+     surface. Default OFF ⇒ no-op and the modal is byte-identical. */
+  if(window.ReceiptSettlement && window.ReceiptSettlement.enabled() && (document.getElementById('rec-fund')||{}).value==='food'){ try{ window.ReceiptSettlement.mountInReceiptForm(); }catch(_){} }
+  /* F-5 — mountInReceiptForm() shows the editor slot; re-apply the food-receipt UX so
+     the vestigial editor stays hidden for a member Food Receipt and the position card
+     reflects any preselected member. Presentation only. */
+  if(window.syncDeficitControl)window.syncDeficitControl();
 };
 window.openPay=function(fund='food'){
   if(!can.write()){toast(window.t('errors.no_permission_add'),'err');return;}
@@ -98,6 +107,11 @@ window.onRecFundChange=function(){
     if(ptSel)ptSel.value='member';
     window.onDonKindChange();
   }
+  /* The Settlement Editor is a FOOD-only surface (see saveRec / openRec). Never leave
+     it visible on a Diwan/Donation form — e.g. after an in-modal switch from a Food
+     receipt, where openRec's mount already showed the slot. Food visibility is owned
+     by syncDeficitControl / syncFoodEditorVisibility and is left untouched here. */
+  if(fund!=='food'){ const _se=document.getElementById('rec-settlement'); if(_se)_se.style.display='none'; }
   window.onPayerTypeChange();
 };
 /* P2-D — cash vs in-kind/service donation kind (the system never guesses). */
@@ -128,6 +142,155 @@ window.onPayerTypeChange=function(){
   document.getElementById('rec-member-wrap').style.display=t==='member'?'':'none';
   document.getElementById('rec-contact-wrap').style.display=t==='contact'?'':'none';
   document.getElementById('rec-manual-wrap').style.display=t==='manual'?'':'none';
+  if(window.syncDeficitControl)window.syncDeficitControl();
+};
+
+/* ═══ F-3 — Explicit Historical Deficit selection ═══
+   Historical Deficit is ALWAYS an explicit accountant decision (never automatic).
+   This control is the ONLY source of `deficitAmount`. It performs NO allocation and
+   makes NO financial decision: it collects the accountant's choice + amount and hands
+   `deficitAmount` to FoodReceiptDecision.decide(), which alone deducts/bounds it.
+   Visible only for a member Food Receipt while the settlement path is ON. */
+window.syncDeficitControl=function(){
+  const wrap=document.getElementById('rec-deficit-wrap');
+  if(!wrap)return;
+  const fund=(document.getElementById('rec-fund')||{}).value;
+  const pt=(document.getElementById('rec-payer-type')||{}).value;
+  const on=!!(window.ReceiptSettlement&&window.ReceiptSettlement.enabled&&window.ReceiptSettlement.enabled());
+  const show=on&&fund==='food'&&pt==='member';
+  wrap.style.display=show?'':'none';
+  if(!show){                       /* hidden ⇒ reset so deficitAmount is 0 (rule 6) */
+    const cb=document.getElementById('rec-deficit-on'); if(cb)cb.checked=false;
+    const amtWrap=document.getElementById('rec-deficit-amt-wrap'); if(amtWrap)amtWrap.style.display='none';
+    const amt=document.getElementById('rec-deficit-amount'); if(amt)amt.value='';
+    return;
+  }
+  const hint=document.getElementById('rec-deficit-hint');   /* read-only context from FIN */
+  if(hint){
+    let d=0; const mid=(document.getElementById('rec-member')||{}).value;
+    try{ const al=window.FIN&&window.FIN.memberAllocation?window.FIN.memberAllocation(mid):null;
+      d=(al&&al.historical?Number(al.historical.remaining||0):0)||0; }catch(_){}
+    hint.textContent=d>0.005?('العجز التاريخي المتاح: '+d.toFixed(2)+' ₪'):'لا يوجد عجز تاريخي مسجَّل على هذا العضو';
+  }
+  if(window.syncFoodEditorVisibility)window.syncFoodEditorVisibility();  /* F-5 UX-01 */
+  if(window.renderMemberPosition)window.renderMemberPosition();          /* F-5 UX-03 */
+  if(window.renderFoodConfirmation)window.renderFoodConfirmation();      /* F-4 refresh */
+};
+
+/* ═══ F-5 (trial) — calmer Food-Receipt input, presentation only ═══
+   NO financial change: allocation is still decided solely by FoodReceiptDecision
+   .decide(); these functions only read FIN (read-only) and toggle visibility.
+   Gated strictly to a member Food Receipt while settlement is ON — every other
+   receipt is byte-identical to today. */
+
+/* UX-01 — the manual Settlement Editor is vestigial for a member Food Receipt (its
+   rows are ignored since F-2). Hide it so the operator is not misled by a dead,
+   self-saving allocation table. It stays visible for every non-food receipt, where
+   it remains the REAL allocation surface. */
+window.syncFoodEditorVisibility=function(){
+  const slot=document.getElementById('rec-settlement');
+  if(!slot)return;
+  const fund=(document.getElementById('rec-fund')||{}).value;
+  const pt=(document.getElementById('rec-payer-type')||{}).value;
+  const on=!!(window.ReceiptSettlement&&window.ReceiptSettlement.enabled&&window.ReceiptSettlement.enabled());
+  const foodMember=fund==='food'&&pt==='member';
+  slot.style.display=(on&&!foodMember)?'':'none';
+};
+
+/* UX-03 — read-only Member Position card: the moment a member is chosen, show their
+   ERP subscription years and historical deficit (the SAME FIN reads decide() uses),
+   so the accountant understands the situation before entering an amount. It computes
+   no allocation. */
+window.renderMemberPosition=function(){
+  const card=document.getElementById('rec-position');
+  if(!card)return;
+  const fund=(document.getElementById('rec-fund')||{}).value;
+  const pt=(document.getElementById('rec-payer-type')||{}).value;
+  const on=!!(window.ReceiptSettlement&&window.ReceiptSettlement.enabled&&window.ReceiptSettlement.enabled());
+  const mid=(document.getElementById('rec-member')||{}).value;
+  if(!(on&&fund==='food'&&pt==='member'&&mid)){card.style.display='none';card.innerHTML='';return;}
+  const subYears=[];let deficit=0;
+  try{
+    const by=((window.FIN&&window.FIN.memberDelinquency)?window.FIN.memberDelinquency(mid):{}||{}).byYear||{};
+    Object.keys(by).forEach(function(y){const r=Number(by[y].remaining||0);if(r>0.005)subYears.push({y:Number(y),r:r});});
+    subYears.sort(function(a,b){return a.y-b.y;});
+    const al=(window.FIN&&window.FIN.memberAllocation)?window.FIN.memberAllocation(mid):null;
+    deficit=(al&&al.historical?Number(al.historical.remaining||0):0)||0;
+  }catch(_){}
+  const fmt=function(n){return Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});};
+  const row=function(label,val,color){return '<div style="display:flex;justify-content:space-between;gap:12px;font-size:12.5px;padding:3px 0">'
+    +'<span style="color:var(--tx2)">'+label+'</span><span style="font-weight:700;font-variant-numeric:tabular-nums'+(color?';color:'+color:'')+'">'+fmt(val)+' ₪</span></div>';};
+  let rows='';
+  if(subYears.length)subYears.forEach(function(y){rows+=row('اشتراك سنة '+y.y,y.r);});
+  else rows+='<div style="font-size:12px;color:var(--tx3);padding:3px 0">لا اشتراكات مستحقّة</div>';
+  if(deficit>0.005)rows+=row('عجز تاريخي',deficit,'var(--food)');
+  card.innerHTML='<div style="background:var(--panel2,var(--diwan-bg));border:1px solid var(--bd,var(--food));border-radius:var(--r);padding:9px 12px">'
+    +'<div style="font-size:11px;font-weight:700;color:var(--food);margin-bottom:5px"><i class="ti ti-user-check"></i> <span data-i18n="receipts.member_position">وضع العضو المالي</span></div>'
+    +rows+'</div>';
+  card.style.display='';
+};
+/* Show/clear the amount field with the checkbox (unchecked ⇒ amount is 0). */
+window.onDeficitToggle=function(){
+  const cb=document.getElementById('rec-deficit-on');
+  const amtWrap=document.getElementById('rec-deficit-amt-wrap');
+  if(amtWrap)amtWrap.style.display=(cb&&cb.checked)?'':'none';
+  if(!(cb&&cb.checked)){ const amt=document.getElementById('rec-deficit-amount'); if(amt)amt.value=''; }
+  if(window.renderFoodConfirmation)window.renderFoodConfirmation();   /* F-4 refresh */
+};
+/* THE single reader of the accountant's Historical-Deficit decision: 0 unless the
+   box is ticked AND a positive amount is entered. No allocation, no distribution. */
+window.getRecDeficitAmount=function(){
+  const cb=document.getElementById('rec-deficit-on');
+  if(!cb||!cb.checked)return 0;
+  const amt=document.getElementById('rec-deficit-amount');
+  const v=parseFloat(amt&&amt.value);
+  return (isFinite(v)&&v>0)?v:0;
+};
+
+/* ═══ F-4 — Confirmation Layer (viewer only) ═══
+   Shows the accountant EXACTLY what will be posted, taken verbatim from the same
+   FoodReceiptDecision.decide() the posting path uses. It CALCULATES NOTHING: every
+   value is read straight off the returned decision (a step amount, decision.allocated,
+   decision.remaining). No sums, no re-allocation, no financial reformatting. */
+window.buildFoodConfirmationRows=function(decision){
+  if(!decision)return [];
+  const rows=[];
+  decision.steps.forEach(function(s){                 /* one row per decide() step */
+    const label=s.kind==='historical'?'خصم العجز التاريخي'
+      :s.kind==='food'?'إضافة إلى صندوق الغداء الحالي'
+      :s.kind==='future'?('اشتراك مستقبلي — سنة '+s.year)
+      :('اشتراك سنة '+s.year);
+    rows.push({key:s.kind+(s.year?(':'+s.year):''),label:label,value:s.amount});
+  });
+  rows.push({key:'total',label:'إجمالي المقبوض',value:decision.allocated});   /* decide().allocated = total received (== input when balanced) */
+  rows.push({key:'remaining',label:'المتبقٍّ',value:decision.remaining});     /* decide().remaining */
+  return rows;
+};
+window.renderFoodConfirmation=function(){
+  const panel=document.getElementById('rec-confirm');
+  if(!panel)return;
+  const fund=(document.getElementById('rec-fund')||{}).value;
+  const pt=(document.getElementById('rec-payer-type')||{}).value;
+  const RSx=window.ReceiptSettlement;
+  const on=!!(RSx&&RSx.enabled&&RSx.enabled());
+  const mid=(document.getElementById('rec-member')||{}).value;
+  const amt=window.getILS?(Number(window.getILS('rec'))||0):(parseFloat((document.getElementById('rec-amount')||{}).value)||0);
+  const show=on&&fund==='food'&&pt==='member'&&!!mid&&amt>0.005&&RSx&&typeof RSx.foodDecisionLines==='function';
+  if(!show){panel.style.display='none';panel.innerHTML='';return;}
+  const fd=RSx.foodDecisionLines(mid,amt,window.getRecDeficitAmount?window.getRecDeficitAmount():0);
+  if(!fd||!fd.decision){panel.style.display='none';panel.innerHTML='';return;}
+  const rows=window.buildFoodConfirmationRows(fd.decision);
+  let html='<div style="background:var(--food-bg);border:1px solid var(--food);border-radius:var(--r);padding:10px 12px">'
+    +'<div style="font-size:11px;font-weight:700;color:var(--food);margin-bottom:8px"><i class="ti ti-eye"></i> <span data-i18n="receipts.confirm_title">ما سيقوم به النظام عند الحفظ</span></div>';
+  rows.forEach(function(r){
+    const strong=(r.key==='total'||r.key==='remaining');
+    html+='<div data-key="'+r.key+'" style="display:flex;justify-content:space-between;gap:12px;font-size:12px;'
+      +(strong?'font-weight:700;border-top:1px solid var(--food);margin-top:6px;padding-top:6px':'padding:2px 0')+'">'
+      +'<span>'+r.label+'</span><span class="cf-val">'+Number(r.value).toFixed(2)+' ₪</span></div>';
+  });
+  html+='</div>';
+  panel.innerHTML=html;
+  panel.style.display='';
 };
 window.onPayFundChange=function(){
   const fund=document.getElementById('pay-fund').value;

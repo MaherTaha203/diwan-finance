@@ -2877,3 +2877,97 @@ body.nav-min.sb-min .nbg-acc .nbg-body{ max-height:none !important; opacity:1 !i
     height:max-content;max-height:92dvh;border:0;border-radius:20px 20px 0 0;
     box-shadow:0 -18px 60px -20px rgba(8,14,24,.5)}
 }
+
+/* ═══ P-RECEIPT-ALLOCATION · PR-7A — Refund dialog (UI only; reuses design tokens) ═══ */
+.btn.warn{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.btn.warn:hover{border-color:var(--warn)}
+.rfd-meta{display:flex;flex-wrap:wrap;gap:10px 22px;margin-bottom:12px}
+.rfd-meta>div{display:flex;flex-direction:column;gap:2px;min-width:120px}
+.rfd-k{font-size:11px;color:var(--tx3)}
+.rfd-v{font-size:14px;font-weight:600;color:var(--tx)}
+.rfd-modes{display:flex;gap:8px;margin-bottom:10px}
+.rfd-tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px}
+.rfd-table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:520px}
+.rfd-table th{text-align:start;padding:8px 10px;background:var(--soft);color:var(--tx2);font-weight:600;border-bottom:1px solid var(--line);white-space:nowrap}
+.rfd-table td{padding:8px 10px;border-bottom:1px solid var(--line);color:var(--tx)}
+.rfd-table tr:last-child td{border-bottom:none}
+.rfd-num{text-align:end;font-family:var(--fmono)}
+.rfd-c{width:34px;text-align:center}
+.rfd-row.rfd-disabled{opacity:.55}
+.rfd-lock{color:var(--tx3)}
+.rfd-badge{font-size:10.5px;padding:2px 7px;border-radius:999px;white-space:nowrap}
+.rfd-badge.rfd-active{background:var(--pos-bg);color:var(--pos)}
+.rfd-badge.rfd-refunded{background:var(--warn-bg);color:var(--warn)}
+.rfd-badge.rfd-voided{background:var(--neg-bg);color:var(--neg)}
+.rfd-notes{color:var(--tx2);max-width:160px}
+.rfd-reason{margin-bottom:12px}
+.rfd-reason label{display:block;font-size:12px;color:var(--tx2);margin-bottom:4px}
+.rfd-reason textarea{width:100%;padding:8px 10px;border:1px solid var(--bd2);border-radius:var(--r);background:var(--bg2);color:var(--tx);font-family:var(--fn);resize:vertical}
+.rfd-summary{display:flex;flex-wrap:wrap;gap:8px 20px;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg3);margin-bottom:6px}
+.rfd-summary>div{display:flex;flex-direction:column;gap:2px}
+.rfd-summary span{font-size:11px;color:var(--tx3)}
+.rfd-summary b{font-size:14px;color:var(--tx);font-family:var(--fmono)}
+.rfd-state.ok b{color:var(--pos)} .rfd-state.bad b{color:var(--danger)}
+.rfd-actions{padding-inline:0;background:transparent;border-top:none;margin-top:6px}
+.rfd-confirm-lines ul{margin:6px 0 0;padding-inline-start:18px} .rfd-confirm-lines li{margin:2px 0;font-size:13px}
+.rfd-confirm-total{margin-top:10px;font-size:14px} .rfd-confirm-total b{font-family:var(--fmono)}
+.rfd-confirm-reason{margin-top:8px;font-size:12.5px;color:var(--tx2)}
+@media (max-width:560px){
+  .rfd-meta>div{min-width:44%}
+  .rfd-table{font-size:12px}
+  .rfd-actions .btn{flex:1}
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   P-UI-TEXT-SPACE — internal text spacing for the English (LTR-in-RTL) layout.
+   The app direction stays RTL for both languages (i18n.js keeps dir="rtl"); only
+   the space TEXT gets inside each element is tuned. NO main container dimension
+   changes: Sidebar width, Top-bar height, Report width and the Modal outer size
+   are all untouched. The two language-text rules are scoped to html[lang="en"]
+   so the Arabic layout renders byte-identically to before.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* 1 · SIDEBAR nav labels — English labels are longer than the rail's text column, so
+   they were truncated with an ellipsis (words cut off / hidden). Let the label wrap to
+   at most two lines INSIDE the same rail width instead of disappearing. Rail width and
+   the icon/label grid are unchanged; only the row grows to fit a wrapped label. */
+html[lang="en"] .nb-t{
+  white-space:normal; overflow:hidden; text-overflow:clip; line-height:1.2;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+}
+
+/* 2 · TOP-BAR system name/sub — the English sub-title ("Financial Management System")
+   wrapped to three lines and overflowed the fixed-height bar. Keep the two logo texts on
+   one line so they stay inside the bar; the bar height is unchanged. */
+html[lang="en"] .top-logo{ min-width:0; }
+html[lang="en"] .top-logo-text,
+html[lang="en"] .top-logo-sub{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* 3 · EDITOR MODAL (receipt / payment / donation / entity) — when settlement lines are
+   added the content grew and the WHOLE modal scrolled. Make the editor a fixed flex
+   column so only the body scrolls while the header and the footer save/cancel buttons
+   stay put; the modal never grows past the viewport and never scrolls the page. The
+   outer modal size (width + max-height) is unchanged — this only governs which part
+   scrolls. Language-agnostic; every .fw-modal body already carries .fw-body. */
+.modal.editor.fw-modal{ display:flex; flex-direction:column; overflow:hidden; }
+.fw-modal .fw-body{ flex:1 1 auto; min-height:0; overflow-y:auto; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   P-DARK-REPORT-SURFACE — on-screen dark theme for the engine report sheet.
+   The report engine (.rpt-doc) is styled by the frozen light --rpt-* tokens (white
+   paper, dark ink). Owner decision: on SCREEN, unify the report with the app's dark
+   theme; on PRINT/PDF keep the white paper. Print/PDF render in a separate openPrintWin
+   iframe that does NOT load app.css, so these overrides reach the SCREEN ONLY — the
+   printed/PDF sheet stays white by construction. Dark-mode + CSS only; no layout/size
+   change and no light-mode change. The --rpt-* remapped here are report-namespaced
+   (used nowhere else on screen), so remapping them on body:not(.light) is safe.
+   Supersedes P-DARK-REPORT-CONTRAST: the sheet is now dark with light ink, so the
+   earlier white-sheet hover guard is unnecessary — the app's normal row hover
+   (light ink on --soft) is readable and consistent with the other dark tables. */
+body:not(.light){
+  --rpt-ink:#E9E8E3; --rpt-ink2:#C7C9CE; --rpt-muted:#A9ABB0; --rpt-faint:#868990;
+  --rpt-line:#24262A; --rpt-line2:#34373D; --rpt-hd:#232529; --rpt-accent:#7C93BF;
+  --rpt-pos:#6A8F76; --rpt-neg:#C08A6E;
+}
+body:not(.light) .rpt-doc{ background:#1C1E21; }
+body:not(.light) .rpt-out-btn{ background:#232529; }
