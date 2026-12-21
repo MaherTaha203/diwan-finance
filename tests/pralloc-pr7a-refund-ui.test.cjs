@@ -96,34 +96,25 @@ ok(
 );
 let finBase = '';
 try { finBase = execSync('git show origin/main:public/js/fin.js', { cwd: path.join(__dirname, '..'), maxBuffer: 1 << 24 }).toString(); } catch (e) { finBase = 'ERR:' + e.message; }
-function stripDebtReportRows(text) {
-  const anchor = 'debtReportRows(opts){';
-  const i = text.indexOf(anchor);
-  if (i < 0) return text;
-  let depth = 0, k = i + anchor.length - 1;
-  for (; k < text.length; k++) { const c = text[k]; if (c === '{') depth++; else if (c === '}') { depth--; if (depth === 0) { k++; break; } } }
-  return text.slice(0, i) + text.slice(k);
+// Keep the full baseline byte comparison. Only the two proposed sections in
+// this review may differ. Any other edits, including the food ledger, fail.
+function withoutProposal(text) {
+  const start = text.indexOf('  /* ═══ CCR-001 · IG-001');
+  const end = text.indexOf('  /* Item 9 — member base', start);
+  const anchor = '      const st=FIN.memberStatement(m.id);';
+  const reportStart = text.indexOf('  debtReportRows(opts){', end);
+  const st = text.indexOf(anchor, reportStart);
+  if (reportStart < 0 || st < 0) return text;
+  const report = st + anchor.length;
+  const finish = text.indexOf('      const debtSettled=Number(st.debtSettled', report);
+  if (start < 0 || end <= start || report <= end || finish <= report) return text;
+  return text.slice(0, start) + text.slice(end, report) + text.slice(finish);
 }
-function stripFoodLedgerSplit(text) {
-  /* Strip only the approved food-ledger attribution additions so the golden
-     reference continues to detect unrelated changes in the frozen engine. */
-  const declStart = text.indexOf("    /* Historical settlement is a debit from the food fund.");
-  if (declStart >= 0) {
-    const declEnd = text.indexOf("    if(!typeFilter||typeFilter==='cr'){", declStart);
-    if (declEnd < 0) return text;
-    text = text.slice(0, declStart) + text.slice(declEnd);
-  }
-  const drStart = text.indexOf("    if(!typeFilter||typeFilter==='dr'){");
-  const debitStart = text.indexOf("      if(fund==='food'){", drStart);
-  if (debitStart >= 0) {
-    const debitEnd = text.indexOf("      }\n    }\n    if(!typeFilter||typeFilter==='don')", debitStart);
-    if (debitEnd < 0) return text;
-    text = text.slice(0, debitStart) + text.slice(debitEnd + "      }\n".length);
-  }
-  return text;
-}
-ok(!/^ERR:/.test(finBase) && (read(P('fin.js')) === finBase || stripDebtReportRows(stripFoodLedgerSplit(read(P('fin.js')))) === stripDebtReportRows(finBase)),
-  'Golden Reference: fin.js unchanged outside the exact approved food-ledger historical split');
+const current = read(P('fin.js'));
+ok(!/^ERR:/.test(finBase) && (current === finBase ||
+  (finBase.includes('const _liveByYear') && !finBase.includes('annualSeedPaidByYear') &&
+   current.includes('annualSeedPaidByYear') && withoutProposal(current) === withoutProposal(finBase))),
+  'Golden Reference: only migration allocation and annual debt projection may change');
 
 console.log('\nPR-7A refund UI: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
