@@ -39,7 +39,12 @@ function chromeExe() {
     '/opt/pw-browsers/chromium'
   ];
   for (const c of cands) { try { if (fs.statSync(c)) return c; } catch (e) {} }
-  return '/opt/pw-browsers/chromium';
+  /* Portable fallback: use the browser bundled with the installed Playwright. */
+  try {
+    const bundled = chromium.executablePath();
+    if (fs.existsSync(bundled)) return bundled;
+  } catch (e) {}
+  return undefined; /* Let Playwright emit its standard missing-browser diagnostic. */
 }
 const gp = execSync('npm root -g').toString().trim();
 const { chromium } = require(path.join(gp, 'playwright'));
@@ -66,6 +71,40 @@ const HARNESS = (seed) => {
     from: t => b(t),
     rpc: async (name, a) => {
       try {
+        // The food form posts a receipt and its explicit allocations in one RPC.
+        // Persist the submitted lines as-is. Never derive allocations in the mock.
+        if (name === 'create_receipt_with_settlement') {
+          const { p_receipt: input, p_lines: lines } = a;
+          const cents = value => Math.round(Number(value) * 100);
+          if (!input || !Array.isArray(lines) || !lines.length || !(cents(input.amount_ils) > 0))
+            throw new Error('settlement_bad_payload');
+          const locked = Number(seed.settings.find(s => s.key === 'locked_through_year').value);
+          let sum = 0;
+          for (const line of lines) {
+            const { obligation_kind: kind, year, amount_allocated: amount } = line;
+            if (!['due', 'historical', 'donation', 'credit', 'food'].includes(kind) ||
+                (kind === 'due' ? !Number.isInteger(year) || year < locked : year != null) ||
+                !Number.isSafeInteger(cents(amount)) || cents(amount) <= 0)
+              throw new Error('settlement_bad_line');
+            sum += cents(amount);
+          }
+          if (sum !== cents(input.amount_ils)) throw new Error('settlement_sum_mismatch');
+          if (lines.some(l => l.obligation_kind === 'food') &&
+              (input.fund_type !== 'food' || input.settlement_mode !== 'historical_deficit' ||
+               lines.some(l => !['historical', 'food'].includes(l.obligation_kind))))
+            throw new Error('settlement_bad_food_mode');
+          const id = crypto.randomUUID();
+          const no = 'REC-LAB-' + (seed.receipts.length + 1);
+          const receipt = { ...input, id, no, manual_allocation: true, version: 1,
+            is_deleted: false, created_at: new Date().toISOString() };
+          delete receipt.settlement_mode;
+          const records = lines.map(l => ({ ...l, id: crypto.randomUUID(), source_ref: id,
+            source_kind: 'receipt_settlement', member_id: receipt.member_id, immutable: true,
+            voided_at: null, refunded_at: null, allocated_at: receipt.created_at }));
+          seed.receipts.push(receipt);
+          seed.allocation_records = (seed.allocation_records || []).concat(records);
+          return { data: { ok: true, receipt_id: id, no, lines: records.length }, error: null };
+        }
         if (name === 'reclassify_split_atomic') {
           const tbl = a.p_kind === 'payment' ? 'payments' : 'receipts';
           const arr = window.__seed[tbl] = window.__seed[tbl] || [];
@@ -315,6 +354,7 @@ async function shoot(page, dir, phase, memberCode) {
 
     report.push({ c, before, after, checks, pass, errs });
     console.log(`${caseFail ? '✗' : '✓'} ${c.id} — ${c.title}: ${pass}/${checks.length}${errs.length ? ' · pageerrors=' + errs.length : ''}`);
+    for (const check of checks.filter(x => !x.pass)) console.error(c.id, check.label, check.detail);
     await ctx.close();
   }
 
