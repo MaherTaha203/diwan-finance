@@ -53,14 +53,15 @@ module.exports = [
     title: 'دفعة زائدة (700) مع وجود ذمّة تاريخية',
     member: 'LAB-001',
     narrative: 'العضو (عليه 750). يدفع 700: 400 اشتراكات + 300 من الذمّة التاريخية (تبقى 50)، ولا رصيد مستقبلي.',
-    business: 'الفائض بعد الاشتراكات خفّض ذمّة العضو التاريخية الشخصية (300 من 350، تبقى 50). لم يتكوّن رصيد مستقبلي لأن التزاماته لم تُصفَّ بعد. وفي الواقع الحالي لا تتحرّك خزينة العجز المشتركة من دفعة العضو (القاعدة المعتمَدة لتحويلها معتمَدة وغير مطبَّقة بعد — PAF-001/002).',
+    business: 'من أصل 700 شيكل، يدخل 400 في خزينة الغداء مقابل اشتراكي 2025 و2026، ويخفّض 300 من الذمة التاريخية للعضو ومن العجز المشترك. لا يتغير رصيد الديوان.',
     laws: ['1 حفظ القيمة', '2 الاشتقاق', '3 مصدر واحد'],
     op: { type: 'receipt', fund: 'food', payerType: 'member', member: 'LAB-001', amount: 700 },
     expect: (b, a) => [
-      { label: 'خزينة الغداء +700', pass: eq(a.treasuries.food, b.treasuries.food + 700), detail: b.treasuries.food + ' → ' + a.treasuries.food },
+      { label: 'صافي الغداء +400 بعد فصل التسوية التاريخية', pass: eq(a.treasuries.food, b.treasuries.food + 400), detail: b.treasuries.food + ' → ' + a.treasuries.food },
+      { label: 'إجمالي المقبوض في الخزينتين يساوي 700', pass: eq(a.treasuries.food - b.treasuries.food + a.treasuries.defRem - b.treasuries.defRem, 700), detail: JSON.stringify(a.treasuries) },
       { label: 'رصيد العضو 750 → 50', pass: eq(a.members['LAB-001'].finalBalance, 50), detail: b.members['LAB-001'].finalBalance + ' → ' + a.members['LAB-001'].finalBalance },
       { label: 'لا رصيد مستقبلي بعد (الرصيد لا يزال موجبًا)', pass: a.members['LAB-001'].finalBalance > 0 && eq(a.members['LAB-001'].creditBalance, 0), detail: 'credit=' + a.members['LAB-001'].creditBalance },
-      { label: 'خزينة العجز المشتركة لم تتغيّر (الواقع الحالي)', pass: eq(a.treasuries.defRem, b.treasuries.defRem), detail: b.treasuries.defRem + ' → ' + a.treasuries.defRem },
+      { label: 'انخفض العجز بمقدار 300 دون تغيير الديوان', pass: eq(a.treasuries.defRem, b.treasuries.defRem + 300) && eq(a.treasuries.diwan, b.treasuries.diwan), detail: b.treasuries.defRem + ' → ' + a.treasuries.defRem },
       { label: 'الديوان لم يتغيّر', pass: eq(a.treasuries.diwan, b.treasuries.diwan), detail: a.treasuries.diwan }
     ]
   },
@@ -319,14 +320,15 @@ module.exports = [
     title: 'توزيع الدفعة على الأقدم أوّلًا (محرّك التوزيع)',
     member: 'LAB-001',
     narrative: 'محمد أحمد (عليه 750: اشتراك 2025=200، 2026=200، ذمّة تاريخية 350) يدفع 500. يُوزَّع المال على الأقدم أوّلًا: 2025 كاملًا، ثم 2026 كاملًا، ثم 100 من الذمّة التاريخية.',
-    business: 'محرّك التوزيع طبّق «الأقدم أوّلًا» على مجموعِ التزامات العضو: سدّد 2025 (200) ثم 2026 (200) ثم 100 من الذمّة التاريخية — إجمالي 500. فنزل رصيده 750 → 250، ودخل المالُ خزينة الغداء (+500). التوزيع مشتقٌّ لا مُخزَّن (القانون 2)، وصُنّف «دفعة اشتراك». لم تتأثّر الخزينتان الأخريان.',
+    business: 'من أصل 500 شيكل، يدخل 400 في خزينة الغداء مقابل اشتراكي 2025 و2026، ويخفّض 100 من الذمة التاريخية للعضو ومن العجز المشترك. لا يتغير رصيد الديوان.',
     laws: ['1 حفظ القيمة', '2 الاشتقاق', '3 مصدر واحد', '4 التصنيف الصريح'],
     op: { type: 'receipt', fund: 'food', payerType: 'member', member: 'LAB-001', amount: 500 },
     expect: (b, a) => [
       { label: 'رصيد العضو 750 → 250 (وُزِّع 500 على الأقدم أوّلًا)', pass: eq(b.members['LAB-001'].finalBalance, 750) && eq(a.members['LAB-001'].finalBalance, 250), detail: b.members['LAB-001'].finalBalance + ' → ' + a.members['LAB-001'].finalBalance },
-      { label: 'خزينة الغداء +500', pass: eq(a.treasuries.food, b.treasuries.food + 500), detail: b.treasuries.food + ' → ' + a.treasuries.food },
+      { label: 'صافي الغداء +400 بعد فصل التسوية التاريخية', pass: eq(a.treasuries.food, b.treasuries.food + 400), detail: b.treasuries.food + ' → ' + a.treasuries.food },
+      { label: 'إجمالي المقبوض في الخزينتين يساوي 500', pass: eq(a.treasuries.food - b.treasuries.food + a.treasuries.defRem - b.treasuries.defRem, 500), detail: JSON.stringify(a.treasuries) },
       { label: 'السند صُنّف «دفعة اشتراك» / غداء', pass: a.lastReceipt && a.lastReceipt.movement_type === 'subscription_payment' && a.lastReceipt.destination_treasury === 'food', detail: JSON.stringify(a.lastReceipt) },
-      { label: 'الديوان والعجز لم يتغيّرا', pass: eq(a.treasuries.diwan, b.treasuries.diwan) && eq(a.treasuries.defRem, b.treasuries.defRem), detail: '' }
+      { label: 'انخفض العجز بمقدار 100 دون تغيير الديوان', pass: eq(a.treasuries.defRem, b.treasuries.defRem + 100) && eq(a.treasuries.diwan, b.treasuries.diwan), detail: b.treasuries.defRem + ' → ' + a.treasuries.defRem },
     ]
   },
   {
