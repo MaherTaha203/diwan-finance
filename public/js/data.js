@@ -71,7 +71,7 @@ async function loadAllData(){
       SB.from('refunds').select('id,no,movement_type,origin_receipt_id,member_id,amount,amount_ils,currency,destination_treasury,payment_date,is_deleted'),
       SB.from('member_write_offs').select('id,no,movement_type,member_id,amount,amount_ils,receipt_date,is_deleted'),
       /* IG-014 (FD-022…025) — immutable Internal Transfer Vouchers among the three funds. */
-      SB.from('internal_transfers').select('id,no,movement_type,source_treasury,destination_treasury,amount,amount_ils,currency,transfer_date,reason,approving_director,created_by,created_at,is_deleted').order('transfer_date',{ascending:false}),
+      SB.from('internal_transfers').select('id,no,verification_token,movement_type,source_treasury,destination_treasury,amount,amount_ils,currency,transfer_date,reason,approving_director,created_by,created_at,is_deleted').order('transfer_date',{ascending:false}),
       /* IG-016 (FD-004) — immutable close-time report snapshots (few rows; latest per year wins). */
       SB.from('fiscal_snapshots').select('id,closed_through,previous_lock,snapshot,created_by,created_at').order('created_at',{ascending:false}),
       /* Historical Subscription Truth (Owner-approved workbook, 2026-07-25) —

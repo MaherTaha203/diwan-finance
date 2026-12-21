@@ -93,7 +93,7 @@ module.exports = async function handler(req, res) {
       .maybeSingle();
 
     if (recErr) {
-      console.error('[verify] receipts query failed:', recErr.code, recErr.message);
+      console.error('[verify] receipts query failed:', recErr.code);
       return publicError(res, 500, 'Verification service unavailable');
     }
 
@@ -118,7 +118,7 @@ module.exports = async function handler(req, res) {
       .maybeSingle();
 
     if (payErr) {
-      console.error('[verify] payments query failed:', payErr.code, payErr.message);
+      console.error('[verify] payments query failed:', payErr.code);
       return publicError(res, 500, 'Verification service unavailable');
     }
 
@@ -152,7 +152,7 @@ module.exports = async function handler(req, res) {
       .maybeSingle();
 
     if (trErr) {
-      console.error('[verify] internal_transfers query failed:', trErr.code, trErr.message);
+      console.error('[verify] internal_transfers query failed:', trErr.code);
       return publicError(res, 500, 'Verification service unavailable');
     }
 
@@ -172,7 +172,7 @@ module.exports = async function handler(req, res) {
 
     return publicError(res, 404, 'Document not found');
   } catch (err) {
-    console.error('[verify] exception:', err && err.message);
+    console.error('[verify] exception:', err && err.code);
     return publicError(res, 500, 'Verification service unavailable');
   }
 };

@@ -24,6 +24,7 @@ Module._load = function (request, parent, isMain) {
                     query.value = value;
                     return {
                       async maybeSingle() {
+                        if (rows[table] instanceof Error) return { data: null, error: rows[table] };
                         return { data: rows[table] || null, error: null };
                       }
                     };
@@ -119,4 +120,18 @@ test('cancelled internal transfer returns generic cancellation without details',
   assert.deepEqual(res.body, { valid: false, error: 'Document has been cancelled' });
   assert.ok(!JSON.stringify(res.body).includes('5000'));
   assert.ok(!JSON.stringify(res.body).includes('private reason'));
+});
+
+test('an unavailable transfer lookup never exposes the database error or reports a missing voucher', async () => {
+  rows = { internal_transfers: new Error('private diagnostic') };
+  const res = await invoke('TestTransfer1234', '198.51.100.104');
+  assert.equal(res.statusCode, 500);
+  assert.deepEqual(res.body, { valid: false, error: 'Verification service unavailable' });
+});
+
+test('an unknown token returns no document when all lookups complete', async () => {
+  rows = {};
+  const res = await invoke('UnknownTest1234', '198.51.100.105');
+  assert.equal(res.statusCode, 404);
+  assert.deepEqual(res.body, { valid: false, error: 'Document not found' });
 });
