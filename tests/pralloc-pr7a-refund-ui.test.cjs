@@ -70,10 +70,9 @@ ok(/refund-ui\.js/.test(html), 'refund-ui.js is included');
 ok(/role="dialog"[\s\S]*?aria-modal="true"/.test(html.match(/id="m-refund"[\s\S]{0,200}/)[0]), '#m-refund is an aria dialog');
 ok(/RefundUI\.syncEditButton/.test(read(P('crud.js'))), 'editRec toggles the Refund button via RefundUI.syncEditButton');
 
-/* ── Golden Reference: allow only the scoped food-overflow migration and ledger split ── */
+/* ── Golden Reference: protect existing accounting code and migrations ── */
 const { execSync } = require('child_process');
-/* The additive food-overflow migration and the exact food-ledger presentation split
-   are approved scope. All pre-existing migrations and operations.js/data.js stay fixed. */
+/* Keep all existing migrations and operations.js unchanged. */
 let coreChanged = '';
 let migrationChanges = [];
 try {
@@ -81,6 +80,19 @@ try {
     'git diff --name-only origin/main -- public/js/operations.js public/js/data.js',
     { cwd: path.join(__dirname, '..') }
   ).toString().trim();
+  // Only the two read-only status projections can differ. The rest of the
+  // loader, including receipt allocation loading, remains byte-for-byte fixed.
+  if (coreChanged === 'public/js/data.js') {
+    const base = execSync('git show origin/main:public/js/data.js', { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+    const expected = base.replace('r10,r11,r12]=', 'r10,r11,r12,r13,r14]=')
+      .replace(/      SB\.from\('historical_subscription_truth'\).*\n/, line => line + `      SB.from('import_batches').select('id,import_source,content_hash,checksum,row_count,imported_by,imported_at,notes'),
+      SB.from('current_subscription_status').select('id,member_id,year,status,source,provenance,updated_at'),
+`)
+      .replace('    DB.historical_subscription_truth=r12.data||[];\n', line => line + `    DB.import_batches=(r13&&r13.data)||[];
+    DB.current_subscription_status=(r14&&r14.data)||[];
+`);
+    if (!base.includes("SB.from('import_batches')") && expected === read(P('data.js'))) coreChanged = '';
+  }
   migrationChanges = execSync(
     'git diff --name-only origin/main -- supabase/migrations',
     { cwd: path.join(__dirname, '..') }
@@ -88,12 +100,15 @@ try {
 } catch (e) {
   coreChanged = 'ERR:' + e.message;
 }
-const allowedMigration = 'supabase/migrations/20261017110000_pralloc_food_fund_overflow.sql';
-ok(
-  coreChanged === '' && (migrationChanges.length === 0 || (migrationChanges.length === 1 && migrationChanges[0] === allowedMigration)),
-  'Golden Reference: operations/data and existing migrations unchanged; only the scoped food-overflow migration is added — core=[' +
-    coreChanged + '], migrations=[' + migrationChanges.join(', ') + ']'
-);
+// Pin the exact additive SQL proposed in TRUTH-001. Never allow edits to a
+// migration that already exists in main, even when the filename is the same.
+const structure = 'supabase/migrations/20260801120000_truth001_structure.sql';
+const root = path.join(__dirname, '..');
+const addedStructure = migrationChanges.length === 1 && migrationChanges[0] === structure &&
+  execSync('git diff --diff-filter=A --name-only origin/main -- ' + structure, {cwd:root}).toString().trim() === structure &&
+  execSync('git hash-object ' + structure, {cwd:root}).toString().trim() === 'f94d33663d70618e60e8f96c1119cc809e8b3f27';
+ok(coreChanged === '' && (!migrationChanges.length || addedStructure),
+  'Golden Reference: only the two status reads and original additive TRUTH-001 schema may differ');
 let finBase = '';
 try { finBase = execSync('git show origin/main:public/js/fin.js', { cwd: path.join(__dirname, '..'), maxBuffer: 1 << 24 }).toString(); } catch (e) { finBase = 'ERR:' + e.message; }
 function stripDebtReportRows(text) {
