@@ -62,8 +62,9 @@
     'BO-09': { id: 'BO-09', name: 'Cancel Member', authority: 'admin',
       preconditions: ['administrator', 'member exists'], lifecycle: 'member → deactivated (audited)', laws: [3, 5, 6] },
     'BO-10': { id: 'BO-10', name: 'Apply Annual Dues', authority: 'admin',
-      preconditions: ['administrator', 'valid year+amount', 'obligation-only (no paid amount)'],
-      lifecycle: 'generate one obligation row per eligible member', laws: [3] },
+      preconditions: ['administrator', 'valid year+amount', 'obligation-only (no paid amount)', 'year not already applied'],
+      engine: 'apply_annual_dues_atomic (C15/Law 7) — sole executor; atomic dues row + obligations',
+      lifecycle: '(none) → dues row + one obligation row per member (all-or-nothing)', laws: [3, 7] },
     'BO-11': { id: 'BO-11', name: 'Refund Receipt', authority: 'admin',
       preconditions: ['MODEL2 V2.0 activated', 'administrator', 'origin receipt eligible (reversible · no irreversible consequences)', 'origin period not locked', 'amount>0', 'amount ≤ remaining refundable', 'reason present'],
       engine: 'RefundEngine.computeRefund (pure · CA-005) — full/partial · currency-preserving · funds from Origin Treasury',
@@ -321,14 +322,18 @@
     if (!duesRow || duesRow.year == null || !(Number(duesRow.amount) > 0)) return fail('E_INPUT', 'بيانات الاشتراك غير صالحة');
     if (Array.isArray(subscriptions) && subscriptions.some(s => Number(s.paid_amount_ils || 0) !== 0))
       return fail('E_CONTRACT', 'BO-10 توليد استحقاقات فقط — لا تُسجَّل أي دفعة');   /* no payment / no 2nd source */
-    const { data: adNew, error } = await SB.from('annual_dues').insert(duesRow).select('id').single();
-    if (error) return fail('E_WRITE', error.message);
-    if (Array.isArray(subscriptions) && subscriptions.length) {
-      const { error: subErr } = await SB.from('member_subscriptions').insert(subscriptions);
-      if (subErr) return fail('E_WRITE', subErr.message);
+    /* C15 · Law 7 — the dues row and every obligation row are written in ONE transaction
+       by the atomic RPC (all-or-nothing, server-side duplicate-year refusal). Atomic path
+       only: there is no direct-insert fallback, so a missing RPC fails closed. */
+    const { data, error } = await SB.rpc('apply_annual_dues_atomic',
+      { p_dues: duesRow, p_subscriptions: Array.isArray(subscriptions) ? subscriptions : [] });
+    if (error) {
+      if (/dues_duplicate_year/.test(error.message || '')) return fail('E_DUPLICATE', 'هذه السنة مطبّقة مسبقاً');
+      return fail('E_ATOMIC', error.message);
     }
-    try { await logAction('add', logLabel || ('تطبيق اشتراك سنة ' + duesRow.year), 'annual_dues', (adNew && adNew.id) || null); } catch (_) {}
-    return { ok: true, data: { annual_id: (adNew && adNew.id) || null } };
+    const annualId = (data && data.annual_id) || null;
+    try { await logAction('add', logLabel || ('تطبيق اشتراك سنة ' + duesRow.year), 'annual_dues', annualId); } catch (_) {}
+    return { ok: true, data: { annual_id: annualId } };
   }
 
   /* ── BO-11 · Refund Receipt (CA-005 · first-class movement, NOT a cancellation) ──
