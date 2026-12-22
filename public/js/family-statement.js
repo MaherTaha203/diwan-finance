@@ -19,7 +19,14 @@
     const from=safeDate(period.from),to=safeDate(period.to);
     if(period.from&&!from||period.to&&!to||from&&to&&from>to)throw Error('invalid dates');
     const totals=sec.totals.cells;
-    const income=cents(totals.credit),expense=cents(totals.debit),net=cents(totals.balance);
+    /* C13 FIX (FIN-OPEN interaction): «صافي حركة الفترة» is the recorded
+       income−expense of the period's movements, as this report's own tile/note
+       declare — NOT the ledger closing. After FIN-OPEN, totals.balance folds the
+       Diwan opening into the closing, so reading net from it broke reconciliation
+       (family Diwan report threw 'unreconciled report' whenever DIWAN_OPENING≠0).
+       Derive net from the movement totals; the row-sum guard below still proves
+       the displayed rows reconcile to the displayed credit/debit totals. */
+    const income=cents(totals.credit),expense=cents(totals.debit),net=income-expense;
     const groups=new Map(),rows=[];
     let inSum=0,outSum=0,nonCash=0;
     for(const r of sec.rows){
@@ -33,7 +40,7 @@
       inSum+=cr;outSum+=dr;
       if(dr)groups.set(label,(groups.get(label)||0)+dr);
     }
-    if(inSum!==income||outSum!==expense||income-expense!==net)throw Error('unreconciled report');
+    if(inSum!==income||outSum!==expense)throw Error('unreconciled report');
     return {from:from||rows[0]?.date||'',to:to||rows[rows.length-1]?.date||'',
       income:income/100,expense:expense/100,net:net/100,nonCash,
       categories:Array.from(groups,([label,amount])=>({label,amount:amount/100})).sort((a,b)=>b.amount-a.amount),
