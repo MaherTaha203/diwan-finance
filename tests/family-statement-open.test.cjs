@@ -9,13 +9,16 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const path = '/home/user/diwan-finance/public/js/';
+const nodePath = require('node:path');
+/* Resolve modules relative to this test file, not an absolute path — the repo
+   root differs between a local checkout and the CI runner. */
+const JS = nodePath.join(__dirname, '..', 'public', 'js') + nodePath.sep;
 
 // window shim so the browser-style modules attach to a shared global.
 global.window = global; global.esc = s => String(s);
-require(path + 'document-money.js');
-const rm = require(path + 'report-model.js');
-const fs = require(path + 'family-statement.js');
+require(JS + 'document-money.js');
+const rm = require(JS + 'report-model.js');
+const fs = require(JS + 'family-statement.js');
 
 /* Build a Diwan fund model exactly as fundStatementRuntime does after
    diwanOpeningView: two cash movements + an opening row, closing folds in opening,
