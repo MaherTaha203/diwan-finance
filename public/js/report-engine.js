@@ -223,6 +223,15 @@
       var items = def.outputs.filter(function (o) { return o !== 'screen'; }).map(function (o) {
         return { output: o, icon: OUTPUT_ICONS[o] || 'ti-download', label: (OUTPUT_LABELS[o] || {})[lang] || o };
       });
+      /* BULK-MEMBER-STATEMENT-001 — keep the batch action inside the same
+         dropdown as the other output actions, and only on the member statement. */
+      if (def.id === 'MEMBER_STATEMENT') {
+        items.push({
+          action: 'bulk-member-print',
+          icon: 'ti-printer',
+          label: lang === 'en' ? 'Print all member statements' : 'طباعة كشوف جميع الأعضاء'
+        });
+      }
       if (typeof root !== 'undefined' && root.OutputMenu) {
         return root.OutputMenu.build({ report: def.id, menuId: 'outmenu-' + def.id, items: items, includeStandard: true });
       }
@@ -230,6 +239,8 @@
          carry the same data-output/data-action hooks. */
       var shareLbl = lang === 'en' ? 'Share PDF file' : 'مشاركة ملف PDF';
       return items.map(function (it) {
+        if (it.action) return '<button type="button" class="rpt-out-btn" data-action="' + it.action + '">' +
+          '<i class="ti ' + it.icon + '"></i><span>' + it.label + '</span></button>';
         return '<button type="button" class="rpt-out-btn" data-report="' + def.id + '" data-output="' + it.output + '">' +
           '<i class="ti ' + it.icon + '"></i><span>' + it.label + '</span></button>';
       }).join('') +
