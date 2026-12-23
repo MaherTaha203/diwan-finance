@@ -70,8 +70,7 @@
     var model = gatherModel();
     if (!model) { out.innerHTML = ''; return true; }
     var toolbar = '<div class="rpt-toolbar" id="ms-rpt-toolbar">' +
-      root.Report.outputButtons('MEMBER_STATEMENT', { lang: lang(), can: root.can }) +
-      '<button type="button" class="btn sm primary bulk-member-print-btn" title="طباعة كشوف جميع الأعضاء"><i class="ti ti-printer"></i><span>طباعة كشوف جميع الأعضاء</span></button>' + '</div>';
+      root.Report.outputButtons('MEMBER_STATEMENT', { lang: lang(), can: root.can }) + '</div>';
     /* REPORT-001 · R8-c — port the additive MemberLifecycle initial-state card that
        the legacy screen injected (P2·S1). It is app-chrome (its own theme vars), not
        part of the .rpt paper, so it sits above the rendered statement. Read-only. */
@@ -89,14 +88,14 @@
   }
 
   function onOutputClick(e) {
-    var bulkBtn = e.target && e.target.closest && e.target.closest('.bulk-member-print-btn');
-    if (bulkBtn) {
+    var btn = e.target && e.target.closest && e.target.closest('.rpt-out-btn');
+    if (!btn) return;
+    var action = btn.getAttribute('data-action');
+    if (action === 'bulk-member-print') {
       if (typeof root.printAllMemberStatements === 'function') root.printAllMemberStatements();
       else toastWarn('errors.output_unavailable', 'خدمة طباعة كشوف جميع الأعضاء غير جاهزة');
       return;
     }
-    var btn = e.target && e.target.closest && e.target.closest('.rpt-out-btn');
-    if (!btn) return;
     var output = btn.getAttribute('data-output');
     if (output) deliver(output);
   }
