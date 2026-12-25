@@ -88,10 +88,27 @@ try {
 } catch (e) {
   coreChanged = 'ERR:' + e.message;
 }
-const allowedMigration = 'supabase/migrations/20261017110000_pralloc_food_fund_overflow.sql';
+const allowedMigrations = [
+  'supabase/migrations/20261017110000_pralloc_food_fund_overflow.sql',
+  'supabase/migrations/20261222100000_c15_apply_annual_dues_atomic.sql',   /* C15 (owner-approved) */
+];
+/* C15 (owner-approved): operations.js may differ from origin/main ONLY inside BO-10 —
+   its CONTRACT entry and applyAnnualDues. Every other byte must stay identical. */
+const stripBO10 = s => s
+  .replace(/'BO-10': \{[\s\S]*?laws: \[[^\]]*\] \},/, '')
+  .replace(/async function applyAnnualDues\([\s\S]*?\n  \}\n/, '');
+const coreFiles = coreChanged.startsWith('ERR:') ? null : coreChanged.split('\n').filter(Boolean);
+let opsConfined = true;
+if (coreFiles && coreFiles.includes('public/js/operations.js')) {
+  try {
+    const opsBase = execSync('git show origin/main:public/js/operations.js', { cwd: path.join(__dirname, '..'), maxBuffer: 1 << 24 }).toString();
+    opsConfined = stripBO10(opsBase) === stripBO10(read(P('operations.js')));
+  } catch (e) { opsConfined = false; }
+}
 ok(
-  coreChanged === '' && (migrationChanges.length === 0 || (migrationChanges.length === 1 && migrationChanges[0] === allowedMigration)),
-  'Golden Reference: operations/data and existing migrations unchanged; only the scoped food-overflow migration is added — core=[' +
+  coreFiles !== null && coreFiles.every(f => f === 'public/js/operations.js') && opsConfined &&
+    migrationChanges.every(m => allowedMigrations.includes(m)),
+  'Golden Reference: data.js and existing migrations unchanged; operations.js changed only inside BO-10 (C15); only approved migrations added — core=[' +
     coreChanged + '], migrations=[' + migrationChanges.join(', ') + ']'
 );
 let finBase = '';

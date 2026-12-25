@@ -10,7 +10,8 @@
                            create_member_atomic (V2); no direct member insert (no bypass).
      BO-08 Edit Member   : administrator · member exists · certified update; audited.
      BO-09 Cancel Member : administrator · member exists · is_active=false; audited.
-     BO-10 Apply Dues    : administrator · valid year+amount · OBLIGATION-ONLY —
+     BO-10 Apply Dues    : administrator · valid year+amount · OBLIGATION-ONLY · sole executor
+                           apply_annual_dues_atomic (C15, all-or-nothing) —
                            rejects any non-zero paid amount (no payment / no 2nd source);
                            generates the annual_dues row + member_subscription obligations.
 
@@ -37,7 +38,7 @@ function makeEnv(state) {
       };
       return api;
     },
-    async rpc(name, args) { rpcCalls.push({ name, args }); return state.rpcError ? { data: null, error: { message: state.rpcError } } : { data: { member_id: 'M-NEW' }, error: null }; }
+    async rpc(name, args) { rpcCalls.push({ name, args }); return state.rpcError ? { data: null, error: { message: state.rpcError } } : { data: name === 'apply_annual_dues_atomic' ? { annual_id: 'A-NEW', subscriptions: (args.p_subscriptions || []).length } : { member_id: 'M-NEW' }, error: null }; }
   };
   const can = { write: () => state.write, admin: () => state.admin };
   const voucherLocked = () => false;
@@ -116,10 +117,17 @@ const A = (id, cond, detail) => { checks++; const p = !!cond; if (!p) failures++
 
     e = makeEnv({ write: true, admin: true });
     const res = await e.BO.applyAnnualDues({ duesRow: dues, subscriptions: obligations });
-    A('BO-10 accept · succeeds', res.ok);
-    A('BO-10 · dues row + obligations generated', e.DB.annual_dues.length === 1 && e.DB.member_subscriptions.length === 2);
-    A('BO-10 · obligation-only (every paid = 0)', e.DB.member_subscriptions.every(s => Number(s.paid_amount_ils) === 0));
-    A('BO-10 · no payment path invoked (no rpc)', e.rpcCalls.length === 0);
+    A('BO-10 accept · succeeds', res.ok && res.data.annual_id === 'A-NEW');
+    A('BO-10 · SOLE executor = apply_annual_dues_atomic (C15)', e.rpcCalls.length === 1 && e.rpcCalls[0].name === 'apply_annual_dues_atomic');
+    A('BO-10 · payload forwarded (dues row + obligations)', e.rpcCalls[0].args.p_dues === dues && e.rpcCalls[0].args.p_subscriptions === obligations);
+    A('BO-10 · obligation-only (every forwarded paid = 0)', e.rpcCalls[0].args.p_subscriptions.every(s => Number(s.paid_amount_ils) === 0));
+    A('BO-10 · NO bypass (no direct annual_dues / member_subscriptions insert)', !e.directInserts.some(d => d.tbl === 'annual_dues' || d.tbl === 'member_subscriptions'));
+
+    e = makeEnv({ write: true, admin: true, rpcError: 'dues_duplicate_year' });
+    A('BO-10 reject · duplicate year (server) → E_DUPLICATE', (await e.BO.applyAnnualDues({ duesRow: dues, subscriptions: obligations })).code === 'E_DUPLICATE');
+    e = makeEnv({ write: true, admin: true, rpcError: 'boom' });
+    const rf = await e.BO.applyAnnualDues({ duesRow: dues, subscriptions: obligations });
+    A('BO-10 · RPC failure → E_ATOMIC, nothing written client-side', rf.code === 'E_ATOMIC' && e.directInserts.length === 0);
   }
 
   console.log('\n═══ Result: ' + (failures === 0 ? 'SLICE 3 CONTRACT SATISFIED' : (failures + ' VIOLATION(S)')) +
