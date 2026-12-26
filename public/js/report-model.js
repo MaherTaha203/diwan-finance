@@ -241,10 +241,15 @@
       { key: 'note', header: T('ملاحظات', 'Note'), align: 'start', format: 'text' }
     ];
     var ledgerRows = rows.map(function (r) {
-      return { date: r.date, name: r.name || null, desc: r.desc || null,
-               credit: Number(r.cr || 0) > 0 ? Number(r.cr) : null,
-               debit: Number(r.dr || 0) > 0 ? Number(r.dr) : null,
-               balance: Number(r.run || 0), note: r.note || null };
+      var row = { date: r.date, name: r.name || null, desc: r.desc || null,
+                  credit: Number(r.cr || 0) > 0 ? Number(r.cr) : null,
+                  debit: Number(r.dr || 0) > 0 ? Number(r.dr) : null,
+                  balance: Number(r.run || 0), note: r.note || null };
+      // FIN-OPEN: preserve the explicit non-movement opening/carry amount as
+      // auxiliary metadata (not a column). Never infer it from descriptions
+      // or the difference between closing and movements.
+      if (!isFood && r.type === 'open' && r.openingAmount != null) row._openingAmount = r.openingAmount;
+      return row;
     });
 
     var summary = [
