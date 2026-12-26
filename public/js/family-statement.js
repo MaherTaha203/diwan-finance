@@ -19,12 +19,20 @@
     const from=safeDate(period.from),to=safeDate(period.to);
     if(period.from&&!from||period.to&&!to||from&&to&&from>to)throw Error('invalid dates');
     const totals=sec.totals.cells;
-    const income=cents(totals.credit),expense=cents(totals.debit),net=cents(totals.balance);
+    const income=cents(totals.credit),expense=cents(totals.debit),closing=cents(totals.balance);
     const groups=new Map(),rows=[];
-    let inSum=0,outSum=0,nonCash=0;
+    let inSum=0,outSum=0,nonCash=0,opening=0,hasOpening=false;
     for(const r of sec.rows){
       const cr=cents(r.credit??0),dr=cents(r.debit??0);
       if(cr<0||dr<0||cr&&dr)throw Error('invalid movement');
+      // Only the canonical FIN-OPEN metadata can account for a carried
+      // balance. It is neither a period movement nor a non-cash donation.
+      if(Object.prototype.hasOwnProperty.call(r,'_openingAmount')){
+        if(hasOpening||cr||dr||!safeDate(r.date))throw Error('invalid opening');
+        opening=cents(r._openingAmount);
+        hasOpening=true;
+        continue;
+      }
       if(!cr&&!dr){nonCash++;continue;}
       const date=safeDate(r.date);
       if(!date)throw Error('invalid movement date');
@@ -33,7 +41,8 @@
       inSum+=cr;outSum+=dr;
       if(dr)groups.set(label,(groups.get(label)||0)+dr);
     }
-    if(inSum!==income||outSum!==expense||income-expense!==net)throw Error('unreconciled report');
+    const net=income-expense;
+    if(inSum!==income||outSum!==expense||opening+net!==closing)throw Error('unreconciled report');
     return {from:from||rows[0]?.date||'',to:to||rows[rows.length-1]?.date||'',
       income:income/100,expense:expense/100,net:net/100,nonCash,
       categories:Array.from(groups,([label,amount])=>({label,amount:amount/100})).sort((a,b)=>b.amount-a.amount),

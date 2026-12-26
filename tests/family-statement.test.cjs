@@ -39,7 +39,7 @@ test('family report integration is present and uses only the all-movement canoni
  const fs=require('node:fs'),path=require('node:path');
  const html=fs.readFileSync(path.join(__dirname,'../public/index.html'),'utf8');
  assert.match(html,/window\.FamilyStatement\.show\(\)/);
- assert.match(html,/\/js\/family-statement\.js\?v=0\.2/);
+ assert.match(html,/\/js\/family-statement\.js\?v=0\.3/);
  const src=fs.readFileSync(path.join(__dirname,'../public/js/family-statement.js'),'utf8');
  assert.match(src,/root\.ReportModels\.fundStatement\('diwan',get\('diwan-stmt-from'\),get\('diwan-stmt-to'\),''\)/);
  assert.doesNotMatch(src,/ReportDeepLink|location\.href|\.from\(['"]receipts/);
